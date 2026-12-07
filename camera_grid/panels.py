@@ -177,9 +177,7 @@ class CAMGRID_PT_grid_sidebar(Panel):
         grid_active = viewport_grid.is_grid_active(context)
 
         row = layout.row(align=True)
-        row.operator(
-            "camgrid.toggle_grid", text="Show Camera Grid", icon_value=_camera_grid_icon_id(), depress=grid_active
-        )
+        row.operator("camgrid.toggle_grid", text="Camera Grid", icon_value=_camera_grid_icon_id(), depress=grid_active)
         if grid_active and prefs.settings.display_mode == "THUMBNAILS":
             row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
         layout.operator("camgrid.frame_camera", icon="MOD_LENGTH")
