@@ -7,6 +7,7 @@ from bpy.types import Context, Region
 
 from .grid_state import GridState
 from .helpers import (
+    _edge_center,
     _get_asset_shelf_height,
     _get_bottom_header_height,
     _get_left_right_overlap,
@@ -296,12 +297,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         left_bound = max(left_bound, left_overlap + 300 * scale)
     right_bound = region.width - right_overlap - side_padding
 
-    if prefs.settings.alignment == "CENTER":
-        center_x = region.width / 2.0
-        max_half_width = min(center_x - left_bound, right_bound - center_x)
-        max_available_width = max(0.0, max_half_width * 2.0)
-    else:
-        max_available_width = max(0.0, right_bound - left_bound)
+    # Size against the full usable span first; CENTER shifts the panel from
+    # the region center only when it would clip a bound (see _edge_center),
+    # reducing the column count only when it cannot fit even shifted.
+    max_available_width = max(0.0, right_bound - left_bound)
 
     max_cols = max(1, int(max_available_width / (tw + gap)))
     max_cols_pref = (
@@ -351,8 +350,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         case "RIGHT":
             origin_x = round(right_bound - grid_width)
         case _:
-            origin_x = round((region.width - grid_width) / 2.0)
-            origin_x = max(left_bound, min(origin_x, right_bound - grid_width))
+            origin_x = round(_edge_center(region.width / 2.0, grid_width, left_bound, right_bound))
 
     return GridLayout(
         cameras=cameras,

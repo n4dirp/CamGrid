@@ -31,6 +31,14 @@ def redraw_ui(mode: str = "VIEW_3D", area_pointer: int | None = None) -> None:
                 area.tag_redraw()
 
 
+def _edge_center(center: float, size: float, safe_min: float, safe_max: float) -> float:
+    """Return the origin of a *size* rect centered on *center*, limited by the safe bounds.
+
+    The rect stays centered and only shifts when it would clip a bound.
+    """
+    return min(max(center - size / 2.0, safe_min), max(safe_max - size, safe_min))
+
+
 # TypeVar allows type checkers to know the return type matches the 'default' parameter type
 T = TypeVar("T")
 
