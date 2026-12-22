@@ -17,6 +17,7 @@ from .grid_layout import (
     _get_scrollbar_layout,
     _get_tile_at_mouse,
     _is_mouse_in_grid,
+    _is_mouse_in_plus_button,
 )
 from .grid_preview import ThumbnailManager, _depsgraph_update_post_handler, refresh_thumbnail_cache
 from .grid_state import AreaGridState, GridState, _DragState, _ensure_area_states
@@ -121,6 +122,65 @@ def _drag_tile_action(layout: GridLayout, mx: float, my: float, ref_index: int, 
         action_fn(layout, tile_index)
         return tile_index
     return ref_index
+
+
+def _copy_camera_settings(src, dst):
+    """Copy framing-relevant settings from a source camera datablock to a new one."""
+    dst.type = src.type
+    dst.lens = src.lens
+    dst.lens_unit = src.lens_unit
+    dst.angle = src.angle
+    dst.sensor_width = src.sensor_width
+    dst.sensor_height = src.sensor_height
+    dst.sensor_fit = src.sensor_fit
+    dst.ortho_scale = src.ortho_scale
+    dst.shift_x = src.shift_x
+    dst.shift_y = src.shift_y
+    dst.clip_start = src.clip_start
+    dst.clip_end = src.clip_end
+
+
+def _add_camera_from_view(context, area, region=None):
+    """Create a new camera matching the current viewport view and link it to the source collection."""
+    if not area or area.type != "VIEW_3D":
+        return
+
+    from mathutils import Vector
+
+    rv3d = area.spaces.active.region_3d
+
+    # Create new camera data and object
+    cam_data = bpy.data.cameras.new(name="Camera")
+    cam_obj = bpy.data.objects.new(name="Camera", object_data=cam_data)
+
+    if rv3d.view_perspective == "CAMERA":
+        # In camera view: copy the displayed camera's world matrix.
+        space = area.spaces.active
+        display_cam = None
+        if getattr(space, "use_local_camera", False) and space.camera:
+            display_cam = space.camera
+        elif context.scene.camera:
+            display_cam = context.scene.camera
+        if display_cam:
+            cam_obj.matrix_world = display_cam.matrix_world.copy()
+            _copy_camera_settings(display_cam.data, cam_data)
+    else:
+        # In orbit view: compute from view parameters.
+        # view_rotation * (0,0,1) points away from the pivot; the camera looks back at it.
+        cam_obj.location = rv3d.view_location + rv3d.view_rotation @ Vector((0, 0, rv3d.view_distance))
+        cam_obj.rotation_mode = "QUATERNION"
+        cam_obj.rotation_quaternion = rv3d.view_rotation
+
+    # Link to the source collection or scene collection
+    props = context.scene.camgrid_props
+    target_collection = props.source_collection if props else None
+    if target_collection:
+        target_collection.objects.link(cam_obj)
+    else:
+        context.scene.collection.objects.link(cam_obj)
+
+    # Set as the scene camera
+    context.scene.camera = cam_obj
 
 
 # ------------------------------------------------------------------------
@@ -346,6 +406,9 @@ class CAMGRID_OT_interactive_grid(Operator):
             if sb_hovered:
                 hovered = None
 
+            # Track plus button hover state
+            plus_hovered = _is_mouse_in_plus_button(layout, mx, my)
+
             needs_redraw = False
             if in_grid != state.mouse_in_grid:
                 state.mouse_in_grid = in_grid
@@ -359,11 +422,21 @@ class CAMGRID_OT_interactive_grid(Operator):
                 state.scrollbar_hovered = sb_hovered
                 needs_redraw = True
 
+            if plus_hovered != state.plus_button_hovered:
+                state.plus_button_hovered = plus_hovered
+                needs_redraw = True
+
             if needs_redraw:
                 redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
-        elif state.mouse_in_grid or state.hovered_tile is not None or state.scrollbar_hovered:
+        elif (
+            state.mouse_in_grid
+            or state.hovered_tile is not None
+            or state.scrollbar_hovered
+            or state.plus_button_hovered
+        ):
             state.mouse_in_grid = False
             state.hovered_tile = None
+            state.plus_button_hovered = False
             if GridState.drag_state != _DragState.SCROLLBAR_DRAGGING:
                 state.scrollbar_hovered = False
             redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
@@ -471,6 +544,12 @@ class CAMGRID_OT_interactive_grid(Operator):
 
             return {"RUNNING_MODAL"}
 
+        # Check plus button press: mark pressed; the action runs on release.
+        if _is_mouse_in_plus_button(layout, mx, my):
+            state.plus_button_pressed = True
+            redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
+            return {"RUNNING_MODAL"}
+
         if _is_mouse_in_grid(layout, mx, my):
             return {"RUNNING_MODAL"}
         return {"PASS_THROUGH"}
@@ -478,6 +557,15 @@ class CAMGRID_OT_interactive_grid(Operator):
     def _handle_mouse_release(
         self, context: Context, event: Event, event_type: str, state: AreaGridState, area, region, mx: float, my: float
     ):
+        # Execute the plus button action on release while still over the button.
+        if state.plus_button_pressed:
+            state.plus_button_pressed = False
+            layout = _compute_grid_layout(context, area=area, region=region)
+            if layout and _is_mouse_in_plus_button(layout, mx, my):
+                _add_camera_from_view(context, area, region)
+            redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
+            return {"RUNNING_MODAL"}
+
         prefs = context.preferences.addons.get(__package__).preferences
         select_button = _get_select_button(prefs)
         switch_button = "RIGHTMOUSE" if select_button == "LEFTMOUSE" else "LEFTMOUSE"

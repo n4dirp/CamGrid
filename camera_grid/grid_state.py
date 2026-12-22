@@ -27,6 +27,8 @@ class AreaGridState:
     mouse_in_grid: bool = False
     hovered_tile: int | None = None
     scrollbar_hovered: bool = False
+    plus_button_hovered: bool = False
+    plus_button_pressed: bool = False
     enabled: bool = True
 
 

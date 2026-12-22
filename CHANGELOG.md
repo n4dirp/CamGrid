@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Added an add-camera button to the grid overlay that captures the current viewport view as a new camera
+
 ## [1.8.0] - 2026-10-28
 
 ### Added

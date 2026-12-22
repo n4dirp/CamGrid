@@ -9,6 +9,7 @@ from bpy.utils import previews
 from .gpu_draw import _draw_texture_2d_with_alpha, _theme_rgba
 
 _ICON_FILES: tuple[tuple[str, str], ...] = (
+    ("add", "blender_icon_add.png"),
     ("anim_data", "blender_icon_anim_data.png"),
     ("constraint", "blender_icon_constraint.png"),
 )

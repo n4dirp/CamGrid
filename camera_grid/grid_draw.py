@@ -27,6 +27,7 @@ from .grid_layout import (
     SHADOW_OFFSET,
     GridLayout,
     _compute_grid_layout,
+    _get_plus_button_rect,
     _get_scrollbar_layout,
     _has_info_content,
 )
@@ -47,6 +48,12 @@ def _draw_background_panel(layout: GridLayout, colors: dict):
     g_right = layout.origin_x + layout.grid_width + bg_margin
     g_bottom = layout.origin_y - bg_margin
     g_top = layout.origin_y + layout.th * layout.visible_rows + (layout.visible_rows - 1) * layout.gap + bg_margin
+
+    # Wrap the plus button inside the panel so it reads as part of the layout.
+    if plus := _get_plus_button_rect(layout):
+        bx, by, bw, bh = plus
+        g_right = max(g_right, bx + bw + bg_margin)
+        g_top = max(g_top, by + bh + bg_margin)
 
     radius = layout.panel_radius * 1
     shadow_offset = SHADOW_OFFSET * layout.scale
@@ -431,6 +438,35 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
             _draw_text_with_outline(BADGE_FONT_ID, text, bx + badge_pad, by + badge_pad, text_color)
 
 
+def _draw_plus_button(layout: GridLayout, colors: dict):
+    """Draw the plus button for adding a new camera from the current view."""
+    rect = _get_plus_button_rect(layout)
+    if rect is None:
+        return
+
+    x, y, w, h = rect
+    radius = layout.radius
+    shadow_offset = SHADOW_OFFSET * layout.scale
+
+    # Node-marks style interaction: brighten the fill while hovered.
+    base = colors["tile_default"]
+    if layout.plus_button_pressed:
+        fill = colors["tile_picked"]
+    elif layout.plus_button_hovered:
+        fill = (base[0] * 1.15, base[1] * 1.15, base[2] * 1.15, base[3])
+    else:
+        fill = base
+
+    # Chrome: shadow, fill, border
+    _draw_filled_rounded_rect(x, y - shadow_offset, w, h, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha))
+    _draw_filled_rounded_rect(x, y, w, h, radius, fill)
+    _draw_rounded_rect_border(x, y, w, h, radius, colors["tile_border"], 0.5 * layout.scale)
+
+    # Small add icon centered in the button.
+    icon_size = round(ICON_SIZE * layout.scale)
+    _draw_icon("add", x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, layout.master_alpha)
+
+
 def _draw_camera_tiles(layout: GridLayout, colors: dict, prefs, active_scene):
     """Dispatch to the appropriate display-type draw function."""
     display_mode = prefs.settings.display_mode
@@ -626,5 +662,6 @@ def _draw_grid():
     _draw_background_panel(layout, colors)
     _draw_camera_tiles(layout, colors, prefs, active_scene)
     _draw_scrollbar(layout, colors)
+    _draw_plus_button(layout, colors)
     if _has_info_content(prefs):
         _draw_footer_info(layout, colors)

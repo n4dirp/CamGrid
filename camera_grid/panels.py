@@ -82,6 +82,7 @@ def draw_layout_section(layout, prefs):
         grid.prop(prefs.settings, "show_camera_count", text="Count")
 
         body.separator(factor=0.5)
+        body.prop(prefs.settings, "show_add_button", text="Add Button")
         body.prop(prefs.settings, "master_alpha", text="Panel Opacity")
 
 

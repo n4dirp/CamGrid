@@ -182,6 +182,12 @@ class CAMGRID_PG_settings(PropertyGroup):
         default=True,
         update=_update_redraw,
     )
+    show_add_button: BoolProperty(
+        name="Add Button",
+        description="Show the add-camera button in the grid overlay",
+        default=True,
+        update=_update_redraw,
+    )
     preview_cache_size: IntProperty(
         name="Preview Cache Size",
         description="Maximum number of camera preview thumbnails kept in GPU memory",

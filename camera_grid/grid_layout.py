@@ -40,6 +40,9 @@ BADGE_FONT_ID = 0
 INFO_TEXT_OFFSET_Y = 18 + TILE_GAP
 ICON_SIZE = 16
 
+PLUS_BUTTON_SIZE = 22
+PLUS_BUTTON_GAP = 8
+
 
 # ------------------------------------------------------------------------
 #    Dataclasses (Layouts)
@@ -82,6 +85,9 @@ class GridLayout:
     area_pointer: int
     hovered_tile: int | None
     scrollbar_hovered: bool
+    plus_button_hovered: bool
+    plus_button_pressed: bool
+    show_add_button: bool
     master_alpha: float
 
 
@@ -381,6 +387,9 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         area_pointer=area_ptr,
         hovered_tile=state.hovered_tile,
         scrollbar_hovered=state.scrollbar_hovered,
+        plus_button_hovered=state.plus_button_hovered,
+        plus_button_pressed=state.plus_button_pressed,
+        show_add_button=prefs.settings.show_add_button,
         master_alpha=prefs.settings.master_alpha,
     )
 
@@ -444,3 +453,37 @@ def _is_mouse_in_grid(layout: GridLayout, mouse_x: float, mouse_y: float) -> boo
         grid_right = max(grid_right, sb.hit_right)
 
     return grid_left <= mouse_x <= grid_right and grid_bottom <= mouse_y <= grid_top
+
+
+def _get_plus_button_rect(layout: GridLayout) -> tuple[float, float, float, float] | None:
+    """Return (x, y, w, h) of the plus button, or None if it doesn't fit."""
+    if not layout.show_add_button:
+        return None
+
+    size = PLUS_BUTTON_SIZE * layout.scale
+    gap = PLUS_BUTTON_GAP * layout.scale
+
+    # Position after the grid or scrollbar
+    if sb := _get_scrollbar_layout(layout):
+        base_x = sb.hit_right + gap
+    else:
+        base_x = layout.origin_x + layout.grid_width + gap
+
+    # Align with the top row of the grid
+    top_y = layout.origin_y + (layout.visible_rows - 1) * (layout.th + layout.gap)
+
+    # Check if it fits within the region (accounting for right sidebar)
+    right_edge = layout.region.width - layout.right_overlap
+    if base_x + size > right_edge:
+        return None
+
+    return (base_x, top_y, size, size)
+
+
+def _is_mouse_in_plus_button(layout: GridLayout, mx: float, my: float) -> bool:
+    """Return True if the mouse is over the plus button."""
+    rect = _get_plus_button_rect(layout)
+    if rect is None:
+        return False
+    x, y, w, h = rect
+    return x <= mx <= x + w and y <= my <= y + h
