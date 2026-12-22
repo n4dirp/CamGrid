@@ -210,16 +210,21 @@ def _cancel_interaction(context):
             pass
 
 
-def _full_cleanup():
-    """Remove draw handler, cancel all operators, and reset state."""
-    if GridState.handler is not None:
-        try:
-            bpy.types.SpaceView3D.draw_handler_remove(GridState.handler, "WINDOW")
-        except (ValueError, AttributeError):
-            pass
+def _install_draw_handler():
+    """Install the POST_PIXEL draw handler once, for the add-on's lifetime."""
+    if GridState.handler is None:
+        GridState.handler = bpy.types.SpaceView3D.draw_handler_add(_draw_grid, (), "WINDOW", "POST_PIXEL")
+
+
+def _full_cleanup(*, clear_areas: bool = True):
+    """Reset state, keeping the draw handler so new areas can be seeded.
+
+    Pass clear_areas=False when the last grid was explicitly toggled off, so
+    its disabled area states survive and show_by_default does not re-open it.
+    """
     ThumbnailManager.invalidate()
     ThumbnailManager.local_view_key = None
-    GridState.reset()
+    GridState.reset(clear_areas=clear_areas)
 
 
 @persistent
@@ -236,7 +241,7 @@ def toggle_grid(context: Context):
         state.enabled = False
         if not any(s.enabled for s in GridState.areas.values()):
             _cancel_interaction(context)
-            _full_cleanup()
+            _full_cleanup(clear_areas=False)
         redraw_ui("VIEW_3D", area_pointer=curr_area_ptr)
         return
 
@@ -253,8 +258,7 @@ def toggle_grid(context: Context):
             enabled=True,
         )
 
-    if GridState.handler is None:
-        GridState.handler = bpy.types.SpaceView3D.draw_handler_add(_draw_grid, (), "WINDOW", "POST_PIXEL")
+    _install_draw_handler()
 
     if context.window.as_pointer() not in GridState.window_operators:
         try:
@@ -844,6 +848,8 @@ classes = (
 def register():
     bpy.app.handlers.depsgraph_update_post.append(_depsgraph_update_post_handler)
     bpy.app.handlers.load_post.append(_load_post_handler)
+    _install_draw_handler()
+    _ensure_area_states()
 
 
 def unregister():

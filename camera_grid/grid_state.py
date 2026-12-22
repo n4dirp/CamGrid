@@ -48,10 +48,15 @@ class GridState:
     drag_select_value: bool = False
 
     @classmethod
-    def reset(cls):
-        cls.handler = None
+    def reset(cls, *, clear_areas: bool = True):
+        # The draw handler is intentionally kept: it is installed once at
+        # registration and only removed on unload, so newly opened areas are
+        # still seeded (from show_by_default) after a full cleanup. Area
+        # states are kept when clear_areas is False so an explicitly closed
+        # area is not re-seeded from show_by_default on the next redraw.
         cls.window_operators.clear()
-        cls.areas.clear()
+        if clear_areas:
+            cls.areas.clear()
         cls.drag_state = _DragState.IDLE
         cls.drag_tile = -1
         cls.drag_last_tile = -1
@@ -59,11 +64,50 @@ class GridState:
         cls.drag_select_value = False
 
 
+def _show_by_default() -> bool:
+    """Return whether newly created area states should start enabled."""
+    try:
+        prefs = bpy.context.preferences.addons.get(__package__).preferences
+        return bool(prefs.settings.show_by_default)
+    except (KeyError, AttributeError, ReferenceError):
+        return False
+
+
+def _live_view3d_pointers() -> set[int] | None:
+    """Return pointers of every VIEW_3D area in all screens, or None if unavailable."""
+    try:
+        screens = bpy.data.screens
+    except (AttributeError, ReferenceError):
+        return None
+    pointers: set[int] = set()
+    for screen in screens:
+        for area in screen.areas:
+            if area.type != "VIEW_3D":
+                continue
+            try:
+                pointers.add(area.as_pointer())
+            except ReferenceError:
+                continue
+    return pointers
+
+
 def _ensure_area_states():
-    """Register AreaGridState for any VIEW_3D area that lacks one."""
-    if not GridState.areas or not any(s.enabled for s in GridState.areas.values()):
+    """Register AreaGridState for any VIEW_3D area that lacks one.
+
+    New states start enabled only when show_by_default is on; existing states
+    are left untouched, so toggling the preference never flips open or closed
+    areas. States for areas that no longer exist are pruned, so a recycled
+    pointer still counts as a newly opened area.
+    """
+    show_by_default = _show_by_default()
+    if not show_by_default and (not GridState.areas or not any(s.enabled for s in GridState.areas.values())):
         return
-    for window in bpy.context.window_manager.windows:
+    window_manager = bpy.context.window_manager
+    if not window_manager:
+        return
+    for window in window_manager.windows:
+        if not window or not window.screen:
+            continue
         for area in window.screen.areas:
             if area.type != "VIEW_3D":
                 continue
@@ -76,5 +120,8 @@ def _ensure_area_states():
             GridState.areas[ptr] = AreaGridState(
                 target_area_pointer=ptr,
                 target_region_pointer=region.as_pointer(),
-                enabled=False,
+                enabled=show_by_default,
             )
+    if (live := _live_view3d_pointers()) is not None:
+        for ptr in [ptr for ptr in GridState.areas if ptr not in live]:
+            del GridState.areas[ptr]

@@ -68,6 +68,7 @@ def draw_layout_section(layout, prefs):
             sub.prop(prefs.settings, "auto_refresh_shading_mode", text="")
         elif prefs.settings.display_mode == "TILES":
             body.prop(prefs.settings, "show_status_icons", text="Status Icons")
+        body.prop(prefs.settings, "show_add_button", text="Add Camera Button")
 
         body.separator(factor=0.5)
         col = body.column(align=True)
@@ -82,7 +83,6 @@ def draw_layout_section(layout, prefs):
         grid.prop(prefs.settings, "show_camera_count", text="Count")
 
         body.separator(factor=0.5)
-        body.prop(prefs.settings, "show_add_button", text="Add Button")
         body.prop(prefs.settings, "master_alpha", text="Panel Opacity")
 
 
@@ -149,6 +149,9 @@ class CAMGRID_PT_grid_popup(Panel):
         props = context.scene.camgrid_props
 
         layout.label(text="Camera Grid")
+        row = layout.column(heading="Overlay")
+        row.prop(prefs.settings, "show_by_default", text="Show by Default")
+        layout.separator()
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs)
         draw_interaction_section(layout, prefs)
@@ -182,6 +185,11 @@ class CAMGRID_PT_grid_sidebar(Panel):
         if grid_active and prefs.settings.display_mode == "THUMBNAILS":
             row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
         layout.operator("camgrid.frame_camera", icon="MOD_LENGTH")
+
+        row = layout.column(heading="Overlay")
+        row.use_property_split = True
+        row.use_property_decorate = False
+        row.prop(prefs.settings, "show_by_default", text="Show by Default")
 
         layout.separator()
         draw_filter_section(layout, prefs, props)

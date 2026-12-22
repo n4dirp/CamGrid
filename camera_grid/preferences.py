@@ -90,6 +90,11 @@ def _update_redraw(self, context):
 class CAMGRID_PG_settings(PropertyGroup):
     """Preferences for the Camera Grid."""
 
+    show_by_default: BoolProperty(
+        name="Show by Default",
+        description="Show the grid on newly opened 3D Viewport areas",
+        default=False,
+    )
     master_alpha: FloatProperty(
         name="Master Alpha",
         description="Multiply the opacity of all camera grid draw items",
@@ -456,6 +461,7 @@ class CAMGRID_AddonPreferences(AddonPreferences):
 
         layout.label(text="Settings")
         layout.row().prop(self.settings, "panel_location", expand=True)
+        layout.prop(self.settings, "show_by_default")
 
         layout.separator()
         layout.label(text="Viewport Shortcuts")
