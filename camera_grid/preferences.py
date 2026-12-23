@@ -187,6 +187,12 @@ class CAMGRID_PG_settings(PropertyGroup):
         default=True,
         update=_update_redraw,
     )
+    show_collection_bar: BoolProperty(
+        name="Show Collection Bar",
+        description="Show the collection name in a bar under each run of camera tiles sharing a collection",
+        default=True,
+        update=_update_redraw,
+    )
     show_add_button: BoolProperty(
         name="Add Button",
         description="Show the add-camera button in the grid overlay",

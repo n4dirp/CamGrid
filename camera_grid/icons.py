@@ -12,6 +12,7 @@ _ICON_FILES: tuple[tuple[str, str], ...] = (
     ("add", "blender_icon_add.png"),
     ("anim_data", "blender_icon_anim_data.png"),
     ("constraint", "blender_icon_constraint.png"),
+    ("group", "blender_icon_group.png"),
 )
 
 _PREVIEW_ICON_FILES: tuple[tuple[str, str], ...] = (
@@ -85,11 +86,13 @@ def _camera_grid_icon_id() -> int:
     return _icon_id(name)
 
 
-def _draw_icon(name: str, x: float, y: float, size: float, alpha: float = 1.0) -> None:
+def _draw_icon(
+    name: str, x: float, y: float, size: float, alpha: float = 1.0, color: tuple[float, ...] = (1.0, 1.0, 1.0, 1.0)
+) -> None:
     """Draw the named icon at the given screen position, size, and opacity."""
     if not _textures:
         _load_overlay_icons()
     texture = _textures.get(name)
     if texture is None or size <= 0 or alpha <= 0.0:
         return
-    _draw_texture_2d_with_alpha(texture, x, y, size, size, alpha)
+    _draw_texture_2d_with_alpha(texture, x, y, size, size, alpha, color=color)

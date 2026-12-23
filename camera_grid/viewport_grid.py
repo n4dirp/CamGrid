@@ -592,7 +592,7 @@ class CAMGRID_OT_interactive_grid(Operator):
             and layout.total_rows > layout.visible_rows
         ):
             bottom_edge = layout.origin_y + layout.grid_offset_y
-            top_edge = layout.origin_y + layout.grid_offset_y + layout.visible_rows * (layout.th + layout.gap)
+            top_edge = layout.origin_y + layout.grid_offset_y + layout.visible_rows * layout.row_pitch
             now = time.monotonic()
             if (
                 my < bottom_edge
@@ -905,8 +905,8 @@ class CAMGRID_OT_frame_camera(Operator):
             (
                 layout.origin_y
                 + layout.grid_offset_y
-                + layout.visible_rows * (layout.th + layout.gap)
-                - layout.gap
+                + layout.visible_rows * layout.row_pitch
+                - layout.row_gap
                 + PANEL_PADDING * scale
                 + prefs.settings.frame_bottom_padding * scale
             )

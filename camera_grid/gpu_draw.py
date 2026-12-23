@@ -432,7 +432,9 @@ def _draw_pill_border(x, y, w, h, color, line_width=1.0):
     gpu.state.blend_set("NONE")
 
 
-def _draw_texture_srgb(texture, x: float, y: float, w: float, h: float, alpha: float) -> None:
+def _draw_texture_srgb(
+    texture, x: float, y: float, w: float, h: float, alpha: float, color: tuple[float, ...] = (1.0, 1.0, 1.0, 1.0)
+) -> None:
     """Draw an sRGB-encoded texture with opacity, decoding it to linear before output."""
     vertices = (
         (x, y, 0.0),
@@ -448,7 +450,7 @@ def _draw_texture_srgb(texture, x: float, y: float, w: float, h: float, alpha: f
     try:
         shader.bind()
         shader.uniform_float("ModelViewProjectionMatrix", gpu.matrix.get_projection_matrix())
-        shader.uniform_float("color", (1.0, 1.0, 1.0, float(alpha)))
+        shader.uniform_float("color", (float(color[0]), float(color[1]), float(color[2]), float(alpha)))
         shader.uniform_sampler("image", texture)
         batch.draw(shader)
     finally:
@@ -456,17 +458,24 @@ def _draw_texture_srgb(texture, x: float, y: float, w: float, h: float, alpha: f
 
 
 def _draw_texture_2d_with_alpha(
-    texture, x: float, y: float, w: float, h: float, alpha: float = 1.0, srgb: bool = False
+    texture,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    alpha: float = 1.0,
+    srgb: bool = False,
+    color: tuple[float, ...] = (1.0, 1.0, 1.0, 1.0),
 ) -> None:
     """Draw a GPU texture with opacity."""
     if texture is None or w <= 0 or h <= 0 or alpha <= 0.0:
         return
     if srgb and not _IMAGE_SHADER_DECODES_SRGB:
-        _draw_texture_srgb(texture, x, y, w, h, alpha)
+        _draw_texture_srgb(texture, x, y, w, h, alpha, color)
         return
     gpu.state.blend_set("ALPHA")
     try:
-        if alpha >= 0.999:
+        if alpha >= 0.999 and color == (1.0, 1.0, 1.0, 1.0):
             draw_texture_2d(texture, (x, y), w, h)
         else:
             shader = gpu.shader.from_builtin("IMAGE_COLOR")
@@ -480,7 +489,7 @@ def _draw_texture_2d_with_alpha(
                 gpu.matrix.scale((w, h))
                 shader.bind()
                 shader.uniform_sampler("image", texture)
-                shader.uniform_float("color", (1.0, 1.0, 1.0, float(alpha)))
+                shader.uniform_float("color", (float(color[0]), float(color[1]), float(color[2]), float(alpha)))
                 batch.draw(shader)
             finally:
                 gpu.matrix.pop()

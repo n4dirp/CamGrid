@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Added a Collection Bar option that labels each run of camera tiles sharing a collection with the collection name
 - Added an add-camera button to the grid overlay that captures the current viewport view as a new camera
 - Added a Show by Default option to open the grid automatically in newly opened 3D Viewport areas
 - Added a double-click gesture to rename a camera in the grid

@@ -18,6 +18,8 @@ from .gpu_draw import (
 from .grid_layout import (
     ADD_BUTTON_LABEL,
     BADGE_FONT_ID,
+    COLLECTION_FONT_SIZE,
+    COLLECTION_ICON_GAP,
     FONT_ID,
     FONT_SIZE,
     HORIZONTAL_PADDING,
@@ -28,6 +30,7 @@ from .grid_layout import (
     SCROLLBAR_WIDTH_HOVER,
     SHADOW_OFFSET,
     GridLayout,
+    _camera_collection_name,
     _compute_grid_layout,
     _get_plus_button_rect,
     _get_scrollbar_layout,
@@ -40,7 +43,7 @@ from .grid_preview import (
     _queue_missing_thumbnails,
 )
 from .grid_state import GridState, _ensure_area_states
-from .helpers import _alpha_mul, _camera_anim_flags, _edge_center, _rgba
+from .helpers import _alpha_mul, _camera_anim_flags, _compute_outline_color, _edge_center, _rgba
 from .icons import _draw_icon
 
 
@@ -62,8 +65,7 @@ def _draw_background_panel(layout: GridLayout, colors: dict):
     g_top = (
         layout.origin_y
         + layout.grid_offset_y
-        + layout.th * layout.visible_rows
-        + (layout.visible_rows - 1) * layout.gap
+        + max(0.0, layout.visible_rows * layout.row_pitch - layout.row_gap)
         + bg_margin
     )
 
@@ -104,11 +106,12 @@ def _draw_dot_tiles(layout: GridLayout, colors: dict):
 
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
-        x = round(layout.origin_x + (i % layout.columns) * (layout.tw + layout.gap))
+        x = round(layout.origin_x + layout.tile_offsets[i - layout.start_index])
         y = round(
             layout.origin_y
             + layout.grid_offset_y
-            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (layout.th + layout.gap)
+            + layout.bar_offset
+            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * layout.row_pitch
         )
 
         if y > layout.region.height or y + layout.th < 0:
@@ -175,11 +178,12 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
 
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
-        x = layout.origin_x + (i % layout.columns) * (layout.tw + layout.gap)
+        x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
         y = (
             layout.origin_y
             + layout.grid_offset_y
-            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (layout.th + layout.gap)
+            + layout.bar_offset
+            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * layout.row_pitch
         )
 
         if y > layout.region.height or y + layout.th < 0:
@@ -263,7 +267,13 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
         )
         icon_x = x + layout.tw - icon_w
         if anim_flags[0]:
-            _draw_icon("anim_data", icon_x, y + (layout.th - icon_size) / 2, icon_size, layout.master_alpha)
+            _draw_icon(
+                "anim_data",
+                icon_x,
+                y + (layout.th - icon_size) / 2,
+                icon_size,
+                layout.master_alpha,
+            )
             icon_x += icon_size + icon_pad
         if anim_flags[1]:
             _draw_icon(
@@ -292,11 +302,12 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
 
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
-        x = layout.origin_x + (i % layout.columns) * (layout.tw + layout.gap)
+        x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
         y = (
             layout.origin_y
             + layout.grid_offset_y
-            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (layout.th + layout.gap)
+            + layout.bar_offset
+            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * layout.row_pitch
         )
 
         if y > layout.region.height or y + layout.th < 0:
@@ -482,6 +493,96 @@ def _draw_plus_button(layout: GridLayout, colors: dict):
         _draw_icon("add", x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, layout.master_alpha)
 
 
+def _truncate_text_end(font_id: int, text: str, max_width: float) -> str:
+    """Return *text* shortened with an end ellipsis to fit *max_width*."""
+    if blf.dimensions(font_id, text)[0] <= max_width:
+        return text
+    ellipsis = "..."
+    if blf.dimensions(font_id, ellipsis)[0] > max_width:
+        return ""
+    while text and blf.dimensions(font_id, text + ellipsis)[0] > max_width:
+        text = text[:-1]
+    return text + ellipsis
+
+
+def _collection_runs(layout: GridLayout) -> list[tuple[int, int, str]]:
+    """Return runs of visible tiles sharing a collection within each row."""
+    runs: list[tuple[int, int, str]] = []
+    if layout.end_index <= layout.start_index:
+        return runs
+    run_start = layout.start_index
+    run_name = _camera_collection_name(layout.cameras[run_start])
+    for i in range(layout.start_index + 1, layout.end_index + 1):
+        name = _camera_collection_name(layout.cameras[i]) if i < layout.end_index else None
+        if i >= layout.end_index or i % layout.columns == 0 or name != run_name:
+            runs.append((run_start, i - 1, run_name))
+            if i < layout.end_index:
+                run_start = i
+                run_name = name if name is not None else ""
+    return runs
+
+
+def _draw_collection_cards(layout: GridLayout, colors: dict):
+    """Draw a neutral card under each run of same-collection tiles, naming the collection."""
+    bar_h = layout.collection_bar_h
+    if bar_h <= 0:
+        return
+    font_id = FONT_ID
+    blf.size(font_id, max(6, int(COLLECTION_FONT_SIZE * layout.scale)))
+    _, ref_h = blf.dimensions(font_id, "Ag")
+    base = colors["tile_default"]
+    card_color = (
+        base[0] + (1.0 - base[0]) * 0.3,
+        base[1] + (1.0 - base[1]) * 0.3,
+        base[2] + (1.0 - base[2]) * 0.3,
+        base[3],
+    )
+    text_color = _rgba(_compute_outline_color((card_color[0], card_color[1], card_color[2], 1.0)), 1.0)
+    radius = max(1.0, layout.radius * 0.9)
+    pad = 4 * layout.scale
+    icon_size = max(1, round(ICON_SIZE / 2 * layout.scale))
+    icon_gap = max(1, round(COLLECTION_ICON_GAP * layout.scale))
+    for first_i, last_i, name in _collection_runs(layout):
+        if not name:
+            continue
+        columns = layout.columns
+        first_offset = layout.tile_offsets[first_i - layout.start_index]
+        first_x = layout.origin_x + first_offset
+        first_row = (first_i // columns) - layout.start_row
+        tile_y = (
+            layout.origin_y
+            + layout.grid_offset_y
+            + layout.bar_offset
+            + (layout.visible_rows - 1 - first_row) * layout.row_pitch
+        )
+        card_y = tile_y - layout.collection_card_gap - bar_h
+        card_w = layout.tile_offsets[last_i - layout.start_index] - first_offset + layout.tw
+        _draw_filled_rounded_rect(first_x, card_y, card_w, bar_h, radius, card_color)
+        _draw_rounded_rect_border(first_x, card_y, card_w, bar_h, radius, colors["tile_border"], 0.5 * layout.scale)
+        text = _truncate_text_end(font_id, name, max(0.0, card_w - 2 * pad - icon_size - icon_gap))
+        if not text:
+            continue
+        text_w, _ = blf.dimensions(font_id, text)
+        content_w = icon_size + icon_gap + text_w
+        content_x = first_x + (card_w - content_w) / 2
+        _draw_icon(
+            "group",
+            round(content_x),
+            round(card_y + (bar_h - icon_size) / 2),
+            icon_size,
+            layout.master_alpha,
+            color=text_color,
+        )
+        _draw_text_with_shadow(
+            font_id,
+            text,
+            content_x + icon_size + icon_gap,
+            card_y + (bar_h - ref_h) / 2 + 1,
+            text_color,
+            layout.scale,
+        )
+
+
 def _draw_camera_tiles(layout: GridLayout, colors: dict, prefs, active_scene):
     """Dispatch to the appropriate display-type draw function."""
     display_mode = prefs.settings.display_mode
@@ -491,6 +592,7 @@ def _draw_camera_tiles(layout: GridLayout, colors: dict, prefs, active_scene):
         _draw_label_tiles(layout, colors, prefs)
     else:  # DOTS
         _draw_dot_tiles(layout, colors)
+    _draw_collection_cards(layout, colors)
 
 
 def _draw_scrollbar(layout: GridLayout, colors: dict):
