@@ -42,7 +42,6 @@ INFO_TEXT_OFFSET_Y = 18 + TILE_GAP
 ICON_SIZE = 16
 
 PLUS_BUTTON_SIZE = 22
-PLUS_BUTTON_GAP = 8
 
 
 # ------------------------------------------------------------------------
@@ -302,6 +301,13 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     # reducing the column count only when it cannot fit even shifted.
     max_available_width = max(0.0, right_bound - left_bound)
 
+    if prefs.settings.show_add_button:
+        # Reserve room for the add button on the right of the grid, past the
+        # scrollbar hit zone when one is shown, so it always fits instead of
+        # hiding when the grid fills the span.
+        reserve = (PLUS_BUTTON_SIZE + TILE_GAP + SCROLLBAR_WIDTH + 3) * scale
+        max_available_width = max(0.0, max_available_width - reserve)
+
     max_cols = max(1, int(max_available_width / (tw + gap)))
     max_cols_pref = (
         prefs.settings.preview_max_columns
@@ -344,13 +350,24 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     actual_columns = min(columns, total_cameras)
     grid_width = actual_columns * (tw + gap) - gap
 
+    # The add button always sits on the right, so its extent (gap + button,
+    # past the scrollbar hit zone when one is shown) counts toward the
+    # grid's right edge for RIGHT and CENTER.
+    button_extent = 0.0
+    if prefs.settings.show_add_button:
+        button_extent = (TILE_GAP + PLUS_BUTTON_SIZE) * scale
+        if total_rows > effective_max_rows:
+            button_extent += (SCROLLBAR_WIDTH + 3) * scale
+
     match prefs.settings.alignment:
         case "LEFT":
             origin_x = round(left_bound)
         case "RIGHT":
-            origin_x = round(right_bound - grid_width)
+            origin_x = round(right_bound - grid_width - button_extent)
         case _:
-            origin_x = round(_edge_center(region.width / 2.0, grid_width, left_bound, right_bound))
+            # Center the grid and the add button as one unit on the right, so
+            # the button never flips sides when the panel shifts against a bound.
+            origin_x = round(_edge_center(region.width / 2.0, grid_width + button_extent, left_bound, right_bound))
 
     return GridLayout(
         cameras=cameras,
@@ -459,23 +476,22 @@ def _get_plus_button_rect(layout: GridLayout) -> tuple[float, float, float, floa
         return None
 
     size = PLUS_BUTTON_SIZE * layout.scale
-    gap = PLUS_BUTTON_GAP * layout.scale
-
-    # Position after the grid or scrollbar
-    if sb := _get_scrollbar_layout(layout):
-        base_x = sb.hit_right + gap
-    else:
-        base_x = layout.origin_x + layout.grid_width + gap
+    gap = TILE_GAP * layout.scale
+    side_padding = (HORIZONTAL_PADDING * layout.scale) / 2.0
+    right_limit = layout.region.width - layout.right_overlap - side_padding
 
     # Align with the top row of the grid
     top_y = layout.origin_y + (layout.visible_rows - 1) * (layout.th + layout.gap)
 
-    # Check if it fits within the region (accounting for right sidebar)
-    right_edge = layout.region.width - layout.right_overlap
-    if base_x + size > right_edge:
-        return None
-
-    return (base_x, top_y, size, size)
+    # Always on the right of the grid (or scrollbar); sizing reserves its
+    # space and RIGHT/CENTER shift the grid left, so it never flips or hides.
+    if sb := _get_scrollbar_layout(layout):
+        base_x = sb.hit_right + gap
+    else:
+        base_x = layout.origin_x + layout.grid_width + gap
+    if base_x + size <= right_limit:
+        return (base_x, top_y, size, size)
+    return None
 
 
 def _is_mouse_in_plus_button(layout: GridLayout, mx: float, my: float) -> bool:

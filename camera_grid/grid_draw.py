@@ -42,17 +42,26 @@ from .helpers import _alpha_mul, _camera_anim_flags, _rgba
 from .icons import _draw_icon
 
 
-def _draw_background_panel(layout: GridLayout, colors: dict):
+def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
+    """Return the panel's (left, right) edges, wrapping the plus button."""
     bg_margin = PANEL_PADDING * layout.scale
     g_left = layout.origin_x - bg_margin
     g_right = layout.origin_x + layout.grid_width + bg_margin
+    if plus := _get_plus_button_rect(layout):
+        bx, _, bw, _ = plus
+        g_right = max(g_right, bx + bw + bg_margin)
+    return g_left, g_right
+
+
+def _draw_background_panel(layout: GridLayout, colors: dict):
+    bg_margin = PANEL_PADDING * layout.scale
+    g_left, g_right = _panel_horizontal_bounds(layout)
     g_bottom = layout.origin_y - bg_margin
     g_top = layout.origin_y + layout.th * layout.visible_rows + (layout.visible_rows - 1) * layout.gap + bg_margin
 
     # Wrap the plus button inside the panel so it reads as part of the layout.
     if plus := _get_plus_button_rect(layout):
-        bx, by, bw, bh = plus
-        g_right = max(g_right, bx + bw + bg_margin)
+        _, by, _, bh = plus
         g_top = max(g_top, by + bh + bg_margin)
 
     radius = layout.panel_radius * 1
@@ -615,14 +624,14 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
 
     info_text = " | ".join(parts)
     iw, _ = blf.dimensions(font_id, info_text)
-    gap = PANEL_PADDING * layout.scale
+    panel_left, panel_right = _panel_horizontal_bounds(layout)
 
     if layout.grid_alignment == "LEFT":
-        ix = layout.origin_x - gap
+        ix = panel_left
     elif layout.grid_alignment == "RIGHT":
-        ix = layout.origin_x + layout.grid_width - iw + gap
+        ix = panel_right - iw
     else:
-        ix = layout.origin_x + (layout.grid_width - iw) / 2
+        ix = panel_left + (panel_right - panel_left - iw) / 2
 
     iy = layout.origin_y - layout.info_offset_y
 
