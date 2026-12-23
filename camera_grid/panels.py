@@ -29,18 +29,26 @@ def draw_layout_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_ui", default_closed=False)
     header.label(text="Layout")
     if body:
+        body.prop(prefs.settings, "master_alpha", text="Panel Opacity")
+        body.separator(factor=0.5)
+
         col = body.column()
         col.label(text="Alignment")
         col.row().prop(prefs.settings, "alignment", expand=True)
-
-        body.separator(factor=0.5)
         col = body.column()
         col.label(text="Display Mode")
-        col.prop(prefs.settings, "display_mode", text="Display Mode", expand=True)
+        col.prop(prefs.settings, "display_mode", text="")
 
         body.separator(factor=0.5)
+        draw_display_options_section(body, prefs)
+        draw_footer_info_section(body, prefs)
+
+
+def draw_display_options_section(layout, prefs):
+    header, body = layout.panel("CAMGRID_PT_camera_grid_display_options", default_closed=False)
+    header.label(text="Options")
+    if body:
         sub = body.column(align=True)
-        sub.label(text="Options")
         if prefs.settings.display_mode == "THUMBNAILS":
             sub.prop(prefs.settings, "preview_size", text="Size")
             sub.prop(prefs.settings, "preview_max_rows", text="Max Rows")
@@ -60,7 +68,7 @@ def draw_layout_section(layout, prefs):
             grid.prop(prefs.settings, "use_hide_overlays_in_preview", text="Hide Overlays")
 
             col = body.column()
-            col.label(text="Auto Refresh Thumbnails")
+            col.label(text="Auto-Refresh Thumbnails")
             row = col.row(align=True)
             row.prop(prefs.settings, "use_preview_auto_refresh", text="")
             sub = row.row(align=True)
@@ -68,12 +76,16 @@ def draw_layout_section(layout, prefs):
             sub.prop(prefs.settings, "auto_refresh_shading_mode", text="")
         elif prefs.settings.display_mode == "TILES":
             body.prop(prefs.settings, "show_status_icons", text="Status Icons")
-        body.prop(prefs.settings, "show_add_button", text="Add Camera Button")
 
-        body.separator(factor=0.5)
-        col = body.column(align=True)
-        col.label(text="Info")
-        grid = col.grid_flow(columns=2, row_major=False, align=True)
+        col = body.column(heading="Buttons")
+        col.prop(prefs.settings, "show_add_button", text="New Camera")
+
+
+def draw_footer_info_section(layout, prefs):
+    header, body = layout.panel("CAMGRID_PT_camera_grid_footer_info", default_closed=False)
+    header.label(text="Footer")
+    if body:
+        grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
         grid.prop(prefs.settings, "show_camera_lens", text="Lens")
         grid.prop(prefs.settings, "show_camera_sensor", text="Sensor")
@@ -81,9 +93,6 @@ def draw_layout_section(layout, prefs):
         grid.prop(prefs.settings, "show_camera_clip", text="Clip")
         grid.prop(prefs.settings, "show_camera_collection", text="Collection")
         grid.prop(prefs.settings, "show_camera_count", text="Count")
-
-        body.separator(factor=0.5)
-        body.prop(prefs.settings, "master_alpha", text="Panel Opacity")
 
 
 def draw_interaction_section(layout, prefs):
@@ -154,6 +163,7 @@ class CAMGRID_PT_grid_popup(Panel):
         layout.separator()
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs)
+        # draw_footer_info_section(layout, prefs)
         draw_interaction_section(layout, prefs)
         draw_frame_camera_section(layout, prefs)
 
@@ -181,15 +191,15 @@ class CAMGRID_PT_grid_sidebar(Panel):
         grid_active = viewport_grid.is_grid_active(context)
 
         row = layout.row(align=True)
-        row.operator("camgrid.toggle_grid", text="Camera Grid", icon_value=_camera_grid_icon_id(), depress=grid_active)
+        row.operator(
+            "camgrid.toggle_grid", text="Camera Grid Overlay", icon_value=_camera_grid_icon_id(), depress=grid_active
+        )
         if grid_active and prefs.settings.display_mode == "THUMBNAILS":
             row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
         layout.operator("camgrid.frame_camera", icon="MOD_LENGTH")
 
-        row = layout.column(heading="Overlay")
-        row.use_property_split = True
-        row.use_property_decorate = False
-        row.prop(prefs.settings, "show_by_default", text="Show by Default")
+        col = layout.column(heading="Overlay")
+        col.prop(prefs.settings, "show_by_default", text="Show by Default")
 
         layout.separator()
         draw_filter_section(layout, prefs, props)
