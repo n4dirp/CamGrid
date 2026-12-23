@@ -47,6 +47,11 @@ def _get_area_and_region_under_mouse(context: Context, event: Event):
 # Largest cursor drift, in pixels, still counted as a double click.
 _DOUBLE_CLICK_DISTANCE: int = 5
 
+# camzoom at which the camera view renders the camera framing 1:1. The camera
+# view zoom factor is CAMERA_PARAM_ZOOM_INIT_CAMOB / zoom_to_fac(camzoom); this
+# value makes that ratio 1.0 so the view matches the render framing.
+CAMERA_VIEW_NEUTRAL_ZOOM: float = 50.0 * (2.0 - math.sqrt(2.0))
+
 
 class _DoubleClickTracker:
     """Remember the last camera-button press to detect a double click.
@@ -240,6 +245,25 @@ def _add_camera_from_view(context, area, region=None):
         cam_obj.location = rv3d.view_location + rv3d.view_rotation @ Vector((0, 0, rv3d.view_distance))
         cam_obj.rotation_mode = "QUATERNION"
         cam_obj.rotation_quaternion = rv3d.view_rotation
+
+        lens = area.spaces.active.lens
+        if rv3d.view_perspective == "ORTHO":
+            cam_data.type = "ORTHO"
+            sensor_size = max(cam_data.sensor_width, cam_data.sensor_height)
+            # The viewport's orthographic view plane spans twice the camera's ortho
+            # scale at render time (BKE_camera_params_from_view3d applies a 2x zoom),
+            # so double the scale to capture the framing the viewport was showing.
+            cam_data.ortho_scale = 2.0 * rv3d.view_distance * sensor_size / lens
+        else:
+            # The viewport widens its perspective field of view by 2x relative to a
+            # camera lens of the same value (CAMERA_PARAM_ZOOM_INIT_PERSP). Halve the
+            # lens so the camera captures the framing the viewport was showing.
+            cam_data.lens = lens / 2.0
+
+        # Reset the camera-view zoom and offset to neutral so the camera view shows
+        # the captured framing instead of a zoomed or offset version.
+        rv3d.view_camera_zoom = CAMERA_VIEW_NEUTRAL_ZOOM
+        rv3d.view_camera_offset = (0.0, 0.0)
 
     # Link to the source collection or scene collection
     props = context.scene.camgrid_props
