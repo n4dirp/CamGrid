@@ -14,6 +14,7 @@ from .gpu_draw import (
     _draw_text_with_shadow,
     _draw_texture_2d_with_alpha,
     _get_theme_colors,
+    _resolve_text_shadow,
 )
 from .grid_layout import (
     ADD_BUTTON_LABEL,
@@ -257,6 +258,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
             text_color = colors["tile_text"]
         else:
             text_color = colors["tile_text_inactive"]
+        text_shadow_type, text_shadow_color, text_shadow_offset = _resolve_text_shadow(text_color, layout.scale)
         _draw_text_with_shadow(
             font_id,
             text,
@@ -264,6 +266,9 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
             y + (layout.th - ref_font_h) / 2 + 1,
             text_color,
             layout.scale,
+            shadow_type=text_shadow_type,
+            shadow_color=text_shadow_color,
+            shadow_offset=text_shadow_offset,
         )
         icon_x = x + layout.tw - icon_w
         if anim_flags[0]:
@@ -438,13 +443,14 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
             # bg_col = colors["tile_picked"] if is_active else colors["tile_default"]
             # _draw_filled_rounded_rect(bx, by, bw, bh, badge_pad, _rgba(bg_col, 0.5 * layout.master_alpha))
 
-            if selected:
-                text_color = colors["border_active"] if is_active_obj else colors["border_selected"]
-            elif is_active:
-                text_color = colors["tile_text"]
-            else:
-                text_color = colors["tile_text_inactive"]
-            _draw_text_with_outline(BADGE_FONT_ID, text, bx + badge_pad, by + badge_pad, text_color)
+            _draw_text_with_outline(
+                BADGE_FONT_ID,
+                text,
+                bx + badge_pad,
+                by + badge_pad,
+                colors["info_text"],
+                base_color=colors["info_text"],
+            )
 
 
 def _draw_plus_button(layout: GridLayout, colors: dict):
@@ -461,10 +467,13 @@ def _draw_plus_button(layout: GridLayout, colors: dict):
     base = colors["tile_default"]
     if layout.plus_button_pressed:
         fill = colors["tile_picked"]
-    elif layout.plus_button_hovered:
-        fill = (base[0] * 1.15, base[1] * 1.15, base[2] * 1.15, base[3])
+        icon_color = colors["tile_text"]
     else:
-        fill = base
+        icon_color = colors["tile_text_inactive"]
+        if layout.plus_button_hovered:
+            fill = (base[0] * 1.15, base[1] * 1.15, base[2] * 1.15, base[3])
+        else:
+            fill = base
 
     # Chrome: shadow, fill, border
     _draw_filled_rounded_rect(x, y - shadow_offset, w, h, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha))
@@ -479,18 +488,25 @@ def _draw_plus_button(layout: GridLayout, colors: dict):
         _, ref_h = blf.dimensions(FONT_ID, "Ag")
         content_w = icon_size + LABEL_ICON_GAP * layout.scale + text_w
         cx = x + (w - content_w) / 2.0
-        _draw_icon("add", cx, y + (h - icon_size) / 2.0, icon_size, layout.master_alpha)
+        _draw_icon("add", cx, y + (h - icon_size) / 2.0, icon_size, layout.master_alpha, color=icon_color)
         _draw_text_with_shadow(
             FONT_ID,
             ADD_BUTTON_LABEL,
             cx + icon_size + LABEL_ICON_GAP * layout.scale,
             y + (h - ref_h) / 2.0 + 1,
-            colors["tile_text"],
+            icon_color,
             layout.scale,
         )
     else:
         # Small add icon centered in the button.
-        _draw_icon("add", x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, layout.master_alpha)
+        _draw_icon(
+            "add",
+            x + (w - icon_size) / 2,
+            y + (h - icon_size) / 2,
+            icon_size,
+            layout.master_alpha,
+            color=icon_color,
+        )
 
 
 def _truncate_text_end(font_id: int, text: str, max_width: float) -> str:
@@ -522,8 +538,17 @@ def _collection_runs(layout: GridLayout) -> list[tuple[int, int, str]]:
     return runs
 
 
+def _first_collection_tag(cam: bpy.types.Object) -> str:
+    """Return the color tag of the first collection containing *cam*, or "NONE"."""
+    try:
+        collections = cam.users_collection
+        return collections[0].color_tag if collections else "NONE"
+    except (AttributeError, ReferenceError):
+        return "NONE"
+
+
 def _draw_collection_cards(layout: GridLayout, colors: dict):
-    """Draw a neutral card under each run of same-collection tiles, naming the collection."""
+    """Draw a card under each run of same-collection tiles, tinted by the collection color."""
     bar_h = layout.collection_bar_h
     if bar_h <= 0:
         return
@@ -531,14 +556,17 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
     blf.size(font_id, max(6, int(COLLECTION_FONT_SIZE * layout.scale)))
     _, ref_h = blf.dimensions(font_id, "Ag")
     base = colors["tile_default"]
-    card_color = (
+    neutral_color = (
         base[0] + (1.0 - base[0]) * 0.3,
         base[1] + (1.0 - base[1]) * 0.3,
         base[2] + (1.0 - base[2]) * 0.3,
         base[3],
     )
-    text_color = _rgba(_compute_outline_color((card_color[0], card_color[1], card_color[2], 1.0)), 1.0)
-    radius = max(1.0, layout.radius * 0.9)
+    try:
+        theme_colors = [tuple(entry.color) for entry in bpy.context.preferences.themes[0].collection_color]
+    except (AttributeError, IndexError, ReferenceError):
+        theme_colors = []
+    radius = max(1.0, layout.radius)
     pad = 4 * layout.scale
     icon_size = max(1, round(ICON_SIZE / 2 * layout.scale))
     icon_gap = max(1, round(COLLECTION_ICON_GAP * layout.scale))
@@ -557,8 +585,22 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
         )
         card_y = tile_y - layout.collection_card_gap - bar_h
         card_w = layout.tile_offsets[last_i - layout.start_index] - first_offset + layout.tw
+        card_color = neutral_color
+        tag = _first_collection_tag(layout.cameras[first_i])
+        if tag.startswith("COLOR_"):
+            try:
+                tag_index = int(tag[6:]) - 1
+            except ValueError:
+                tag_index = -1
+            if 0 <= tag_index < len(theme_colors):
+                rgb = theme_colors[tag_index]
+                card_color = _alpha_mul((rgb[0], rgb[1], rgb[2], 1.0), layout.master_alpha)
+        text_color = _rgba(_compute_outline_color((card_color[0], card_color[1], card_color[2], 1.0)), 1.0)
+
         _draw_filled_rounded_rect(first_x, card_y, card_w, bar_h, radius, card_color)
-        _draw_rounded_rect_border(first_x, card_y, card_w, bar_h, radius, colors["tile_border"], 0.5 * layout.scale)
+        _draw_rounded_rect_border(
+            first_x, card_y, card_w, bar_h, radius, _alpha_mul(colors["tile_border"], 0.6), 0.5 * layout.scale
+        )
         text = _truncate_text_end(font_id, name, max(0.0, card_w - 2 * pad - icon_size - icon_gap))
         if not text:
             continue
@@ -573,6 +615,7 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
             layout.master_alpha,
             color=text_color,
         )
+        shadow_type, shadow_color, shadow_offset = _resolve_text_shadow(text_color, layout.scale)
         _draw_text_with_shadow(
             font_id,
             text,
@@ -580,6 +623,9 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
             card_y + (bar_h - ref_h) / 2 + 1,
             text_color,
             layout.scale,
+            shadow_type=shadow_type,
+            shadow_color=_alpha_mul(shadow_color, layout.master_alpha),
+            shadow_offset=shadow_offset,
         )
 
 
@@ -751,7 +797,7 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
 
     iy = layout.origin_y - layout.info_offset_y
 
-    _draw_text_with_outline(font_id, info_text, ix, iy, colors["info_text"])
+    _draw_text_with_outline(font_id, info_text, ix, iy, colors["info_text"], base_color=colors["info_text"])
 
 
 def _draw_grid():

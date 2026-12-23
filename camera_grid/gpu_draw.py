@@ -6,7 +6,7 @@ import gpu
 from gpu_extras.batch import batch_for_shader
 from gpu_extras.presets import draw_texture_2d
 
-from .helpers import _compute_outline_color, _srgb_to_linear, _theme
+from .helpers import _alpha_mul, _compute_outline_color, _overlay_text_color, _srgb_to_linear, _theme
 
 GPUStageInterfaceInfo = gpu.types.GPUStageInterfaceInfo
 GPUShaderCreateInfo = gpu.types.GPUShaderCreateInfo
@@ -263,20 +263,60 @@ def _get_theme_colors():
     }
 
 
-def _draw_text_with_shadow(font_id: int, text: str, x: float, y: float, color: tuple[float, ...], scale: float):
+def _resolve_text_shadow(
+    text_color: tuple[float, ...], scale: float
+) -> tuple[int, tuple[float, float, float, float], tuple[int, int]]:
+    """Return the themed text shadow for *text_color*, or an outline shadow when the theme disables it."""
+    raw_type = _theme("user_interface.text_shadow_type", 3)
+    try:
+        shadow_type = int(raw_type)
+    except (TypeError, ValueError):
+        shadow_type = 3
+    if shadow_type == 0:
+        return BLF_SHADOW_OUTLINE, _compute_outline_color(text_color), (0, 0)
+    raw_color = _theme_rgba("user_interface.text_shadow_color", (0.0, 0.0, 0.0, 0.5))
+    shadow_color = (float(raw_color[0]), float(raw_color[1]), float(raw_color[2]), float(raw_color[3]))
+    shadow_color = _alpha_mul(shadow_color, text_color[3] if len(text_color) > 3 else 1.0)
+    raw_offset = _theme("user_interface.text_shadow_offset", (0, -1))
+    try:
+        shadow_offset = (int(raw_offset[0] * scale), int(raw_offset[1] * scale))
+    except (IndexError, TypeError):
+        shadow_offset = (0, -int(scale))
+    return shadow_type, shadow_color, shadow_offset
+
+
+def _draw_text_with_shadow(
+    font_id: int,
+    text: str,
+    x: float,
+    y: float,
+    color: tuple[float, ...],
+    scale: float,
+    shadow_type: int = 3,
+    shadow_color: tuple[float, ...] | None = None,
+    shadow_offset: tuple[int, int] | None = None,
+):
     if len(color) == 3:
         color = color + (1.0,)
+    if shadow_color is None:
+        shadow_color = (0.0, 0.0, 0.0, color[3])
+    if shadow_offset is None:
+        shadow_offset = (0, -int(scale))
     blf.enable(font_id, blf.SHADOW)
-    blf.shadow(font_id, 3, 0, 0, 0, color[3])
-    blf.shadow_offset(font_id, 0, -int(scale))
+    blf.shadow(font_id, shadow_type, *shadow_color)
+    blf.shadow_offset(font_id, shadow_offset[0], shadow_offset[1])
     blf.position(font_id, x, y, 0)
     blf.color(font_id, *color)
     blf.draw(font_id, text)
     blf.disable(font_id, blf.SHADOW)
 
 
-def _draw_text_with_outline(font_id: int, text: str, x: float, y: float, color: tuple[float, ...]):
+def _draw_text_with_outline(
+    font_id: int, text: str, x: float, y: float, color: tuple[float, ...], base_color: tuple[float, ...] | None = None
+):
     """Draw text with the 1px outline Blender uses for viewport overlay text."""
+    if base_color is not None:
+        color = _overlay_text_color(base_color)
     if len(color) == 3:
         color = color + (1.0,)
     blf.enable(font_id, blf.SHADOW)

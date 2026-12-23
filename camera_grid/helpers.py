@@ -11,6 +11,8 @@ LUMINANCE_G: float = 0.7152
 LUMINANCE_B: float = 0.0722
 OUTLINE_ALPHA: float = 0.8
 OUTLINE_LUMINANCE_THRESHOLD: float = 0.4
+TEXT_BG_DISTANCE: float = 0.5
+THEME_BACK_DEFAULT: tuple[float, float, float] = (0.050, 0.050, 0.050)
 
 
 def redraw_ui(mode: str = "VIEW_3D", area_pointer: int | None = None) -> None:
@@ -143,6 +145,39 @@ def _compute_outline_color(rgb: tuple[float, ...]) -> tuple[float, float, float,
     if luminance > OUTLINE_LUMINANCE_THRESHOLD:
         return (0.0, 0.0, 0.0, OUTLINE_ALPHA * alpha)
     return (1.0, 1.0, 1.0, OUTLINE_ALPHA * alpha)
+
+
+def _rgb3(value: tuple[float, ...]) -> tuple[float, float, float]:
+    """Return the first three channels of a color sequence as a strict RGB tuple."""
+    return (float(value[0]), float(value[1]), float(value[2]))
+
+
+def _viewport_background_color() -> tuple[float, float, float]:
+    """Return the viewport's solid shading background color, like the viewport overlay."""
+    space_data = getattr(bpy.context, "space_data", None)
+    if space_data is None or getattr(space_data, "type", "") != "VIEW_3D":
+        return _rgb3(_theme("user_interface.wcol_regular.inner", (0.25, 0.25, 0.25, 1.0)))
+
+    shading = getattr(space_data, "shading", None)
+    background_type = getattr(shading, "background_type", "")
+    if background_type == "WORLD":
+        world = getattr(bpy.context, "scene", None) and getattr(bpy.context.scene, "world", None)
+        if world is not None:
+            return _rgb3(getattr(world, "horr", THEME_BACK_DEFAULT))
+    elif background_type == "VIEWPORT":
+        return _rgb3(getattr(shading, "background_color", THEME_BACK_DEFAULT))
+    return _rgb3(_theme("user_interface.theme_back", (*THEME_BACK_DEFAULT, 1.0)))
+
+
+def _overlay_text_color(base_color: tuple[float, ...]) -> tuple[float, float, float, float]:
+    """Return opaque text color adjusted for contrast with the viewport background, like show_text/show_stats."""
+    rgb = tuple(float(base_color[i]) for i in range(3))
+    alpha = float(base_color[3]) if len(base_color) > 3 else 1.0
+    distance = math.sqrt(sum((rgb[i] - _viewport_background_color()[i]) ** 2 for i in range(3)))
+    if distance < TEXT_BG_DISTANCE:
+        lightness = rgb[0] * LUMINANCE_R + rgb[1] * LUMINANCE_G + rgb[2] * LUMINANCE_B
+        rgb = tuple(min(1.0, max(0.0, value * (0.33 if lightness > 0.5 else 3.0))) for value in rgb)
+    return (rgb[0], rgb[1], rgb[2], alpha)
 
 
 def _action_slot_is_animated(action, slot_handle) -> bool:

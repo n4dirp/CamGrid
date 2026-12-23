@@ -98,7 +98,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     master_alpha: FloatProperty(
         name="Master Alpha",
         description="Multiply the opacity of all camera grid draw items",
-        default=0.9,
+        default=1.0,
         min=0.1,
         max=1.0,
         subtype="FACTOR",
