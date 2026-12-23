@@ -65,6 +65,7 @@ Drag the generated `camera_grid-<version>.zip` into Blender.
 | Left drag      | Quick-switch through cameras                 |
 | Right click    | Select camera                                |
 | Right drag     | Paint-select cameras                         |
+| Double click   | Rename camera                                |
 | Scroll         | Switch camera or scroll rows (configurable)  |
 | `Shift+Scroll` | Switch camera or scroll rows (inverted)      |
 | `Ctrl+Scroll`  | Resize tiles                                 |

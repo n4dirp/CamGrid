@@ -21,7 +21,7 @@ from .helpers import (
 # ------------------------------------------------------------------------
 
 DOT_WIDTH = 18
-DOT_HEIGHT = 9
+DOT_HEIGHT = 10
 TILE_HEIGHT = 22
 TILE_GAP = 5
 PANEL_PADDING = 7

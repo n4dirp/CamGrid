@@ -5,6 +5,7 @@
 ### Added
 - Added an add-camera button to the grid overlay that captures the current viewport view as a new camera
 - Added a Show by Default option to open the grid automatically in newly opened 3D Viewport areas
+- Added a double-click gesture to rename a camera in the grid
 
 ### Changed
 - Center alignment now shifts the grid to fit the available viewport space instead of shrinking it when a toolbar or sidebar is open

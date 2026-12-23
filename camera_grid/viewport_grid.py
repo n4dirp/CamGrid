@@ -6,6 +6,7 @@ import time
 
 import bpy
 from bpy.app.handlers import persistent
+from bpy.props import StringProperty
 from bpy.types import Context, Event, Operator
 
 from .grid_draw import _draw_grid
@@ -41,6 +42,59 @@ def _get_area_and_region_under_mouse(context: Context, event: Event):
                 ):
                     return area, region
     return None, None
+
+
+# Largest cursor drift, in pixels, still counted as a double click.
+_DOUBLE_CLICK_DISTANCE: int = 5
+
+
+class _DoubleClickTracker:
+    """Remember the last camera-button press to detect a double click.
+
+    The second press reaches the modal as a plain PRESS, so the gesture is
+    detected from memory across presses. A match resets the memory so a
+    triple click does not fire the rename twice.
+    """
+
+    __slots__ = ("_area_ptr", "_index", "_time", "_x", "_y")
+
+    def __init__(self) -> None:
+        """Initialize no remembered press."""
+        self._index: int | None = None
+        self._area_ptr: int | None = None
+        self._time: float = 0.0
+        self._x: float = 0.0
+        self._y: float = 0.0
+
+    def clear(self) -> None:
+        """Forget the remembered press."""
+        self._index = None
+        self._area_ptr = None
+        self._time = 0.0
+        self._x = 0.0
+        self._y = 0.0
+
+    def is_double_click(self, context: Context, area, index: int, mouse_x: float, mouse_y: float) -> bool:
+        """Return True when *index* was pressed again within the double-click time."""
+        now = time.perf_counter()
+        timeout = float(context.preferences.inputs.mouse_double_click_time) / 1000.0
+        area_ptr = area.as_pointer() if area is not None else None
+        is_double = (
+            self._index == index
+            and self._area_ptr == area_ptr
+            and now - self._time <= timeout
+            and abs(mouse_x - self._x) <= _DOUBLE_CLICK_DISTANCE
+            and abs(mouse_y - self._y) <= _DOUBLE_CLICK_DISTANCE
+        )
+        if is_double:
+            self.clear()
+        else:
+            self._index = index
+            self._area_ptr = area_ptr
+            self._time = now
+            self._x = mouse_x
+            self._y = mouse_y
+        return is_double
 
 
 # ------------------------------------------------------------------------
@@ -92,6 +146,22 @@ def _apply_switch_action(context, area=None, region=None):
                     bpy.ops.camgrid.frame_camera("INVOKE_DEFAULT")
             except Exception:
                 pass
+
+
+# Camera targeted by the pending rename dialog, set by the double-click gesture.
+_rename_camera_target: bpy.types.Object | None = None
+
+
+def _rename_camera(context: Context, area, region, cam) -> None:
+    """Open the rename dialog for *cam* under this viewport's context."""
+    global _rename_camera_target
+    _rename_camera_target = cam
+    try:
+        with context.temp_override(window=context.window, area=area, region=region):
+            bpy.ops.camgrid.rename_camera("INVOKE_DEFAULT")
+    except (RuntimeError, ReferenceError) as error:
+        _rename_camera_target = None
+        logger.debug("rename camera: %s", error)
 
 
 def _get_select_button(prefs) -> str:
@@ -281,6 +351,7 @@ class CAMGRID_OT_toggle_grid(Operator):
         "Toggle the camera grid overlay.\n\n"
         "Shortcuts (Over-Grid):\n"
         "Click / Wheel / Arrows - Switch camera.\n"
+        "Double-Click - Rename camera.\n"
         "Click+Drag - Quick-switch through cameras.\n"
         "Select+Drag - Paint-select cameras.\n"
         "Ctrl+Wheel - Resize tiles.\n"
@@ -305,6 +376,7 @@ class CAMGRID_OT_interactive_grid(Operator):
         context.window_manager.modal_handler_add(self)
         self._target_window_ptr = context.window.as_pointer()
         GridState.window_operators[self._target_window_ptr] = self
+        self._clicks = _DoubleClickTracker()
         return {"RUNNING_MODAL"}
 
     def modal(self, context: Context, event: Event):
@@ -537,6 +609,12 @@ class CAMGRID_OT_interactive_grid(Operator):
                 redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
                 return {"RUNNING_MODAL"}
 
+            # A second press on the same camera button within the
+            # double-click time renames it instead of switching again.
+            if self._clicks.is_double_click(context, area, tile_index, mx, my):
+                _rename_camera(context, area, region, cam)
+                return {"RUNNING_MODAL"}
+
             GridState.drag_state, GridState.drag_tile, GridState.drag_last_tile = (
                 _DragState.SWITCH_PRESSED,
                 tile_index,
@@ -706,6 +784,43 @@ class CAMGRID_OT_refresh_previews(Operator):
         return {"FINISHED"}
 
 
+class CAMGRID_OT_rename_camera(Operator):
+    """Rename the camera targeted by the double-click gesture through a dialog."""
+
+    bl_idname = "camgrid.rename_camera"
+    bl_label = "Rename Camera"
+    bl_description = "Rename the camera"
+    bl_options = {"REGISTER", "UNDO"}
+
+    new_name: StringProperty(name="Name", default="")
+
+    def invoke(self, context: Context, _event: Event):
+        """Pre-fill the dialog with the camera's name and open it."""
+        cam = _rename_camera_target
+        if cam is None:
+            return {"CANCELLED"}
+        self.new_name = cam.name
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context: Context) -> None:
+        """Draw the name field; the dialog's OK button runs execute."""
+        self.layout.prop(self, "new_name", text="Name")
+
+    def execute(self, context: Context):
+        """Store the entered text as the camera's name."""
+        global _rename_camera_target
+        cam = _rename_camera_target
+        _rename_camera_target = None
+        if cam is None:
+            return {"CANCELLED"}
+        name = self.new_name.strip()
+        if not name:
+            return {"CANCELLED"}
+        cam.name = name
+        redraw_ui("VIEW_3D")
+        return {"FINISHED"}
+
+
 class CAMGRID_OT_frame_camera(Operator):
     bl_idname = "camgrid.frame_camera"
     bl_label = "Frame Camera"
@@ -841,6 +956,7 @@ classes = (
     CAMGRID_OT_toggle_grid,
     CAMGRID_OT_interactive_grid,
     CAMGRID_OT_refresh_previews,
+    CAMGRID_OT_rename_camera,
     CAMGRID_OT_frame_camera,
     CAMGRID_OT_restore_grid_keymap,
 )
