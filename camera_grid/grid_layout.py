@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+import blf
 import bpy
 from bpy.types import Context, Region
 
@@ -42,6 +43,10 @@ INFO_TEXT_OFFSET_Y = 18 + TILE_GAP
 ICON_SIZE = 16
 
 PLUS_BUTTON_SIZE = 22
+
+ADD_BUTTON_LABEL = "Add Camera"
+LABEL_PADDING = 6
+LABEL_ICON_GAP = 5
 
 
 # ------------------------------------------------------------------------
@@ -243,7 +248,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     cameras, local_view_active, local_view_filtered = _filter_cameras(cameras, prefs, view_layer, space_data)
 
     total_cameras = len(cameras)
-    if total_cameras < 1:
+    if total_cameras < 1 and not prefs.settings.show_add_button:
         return None
 
     scale = _get_ui_scale()
@@ -283,7 +288,9 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         bottom_margin -= (INFO_TEXT_OFFSET_Y - 3) * scale
 
     min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + th + gap
-    min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + tw
+    # An empty grid only needs room for the add button, not a full tile.
+    content_width = tw if total_cameras >= 1 else PLUS_BUTTON_SIZE * scale
+    min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + content_width
     if region.height < min_region_height or region.width < min_region_width:
         return None
 
@@ -349,10 +356,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     start_index = start_row * columns
     end_index = min(total_cameras, start_index + effective_max_rows * columns)
     actual_columns = min(columns, total_cameras)
-    grid_width = actual_columns * (tw + gap) - gap
+    grid_width = max(0.0, actual_columns * (tw + gap) - gap)
 
     visible_rows = min(effective_max_rows, total_rows - start_row)
-    grid_height = visible_rows * (th + gap) - gap
+    grid_height = max(0.0, visible_rows * (th + gap) - gap)
     plus_height = PLUS_BUTTON_SIZE * scale if prefs.settings.show_add_button else 0.0
     # Center the camera buttons in the content box so the add button, which
     # can be taller than a short grid, shares the same vertical center.
@@ -363,9 +370,12 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     # grid's right edge for RIGHT and CENTER.
     button_extent = 0.0
     if prefs.settings.show_add_button:
-        button_extent = (TILE_GAP + PLUS_BUTTON_SIZE) * scale
-        if total_rows > effective_max_rows:
-            button_extent += (SCROLLBAR_WIDTH + 3) * scale
+        if total_cameras < 1:
+            button_extent = _plus_button_width(scale, total_cameras, max(8, int(FONT_SIZE * scale)))
+        else:
+            button_extent = (TILE_GAP + PLUS_BUTTON_SIZE) * scale
+            if total_rows > effective_max_rows:
+                button_extent += (SCROLLBAR_WIDTH + 3) * scale
 
     match prefs.settings.alignment:
         case "LEFT":
@@ -482,28 +492,42 @@ def _is_mouse_in_grid(layout: GridLayout, mouse_x: float, mouse_y: float) -> boo
     return grid_left <= mouse_x <= grid_right and grid_bottom <= mouse_y <= grid_top
 
 
+def _plus_button_width(scale: float, total_cameras: int, font_size: int) -> float:
+    """Return the add button width; an empty grid carries a text label."""
+    if total_cameras >= 1:
+        return PLUS_BUTTON_SIZE * scale
+    blf.size(FONT_ID, font_size)
+    text_w = blf.dimensions(FONT_ID, ADD_BUTTON_LABEL)[0]
+    return ICON_SIZE * scale + LABEL_ICON_GAP * scale + text_w + 2 * LABEL_PADDING * scale
+
+
 def _get_plus_button_rect(layout: GridLayout) -> tuple[float, float, float, float] | None:
     """Return (x, y, w, h) of the plus button, or None if it doesn't fit."""
     if not layout.show_add_button:
         return None
 
-    size = PLUS_BUTTON_SIZE * layout.scale
+    height = PLUS_BUTTON_SIZE * layout.scale
+    width = _plus_button_width(layout.scale, layout.total_cameras, layout.font_size)
     gap = TILE_GAP * layout.scale
     side_padding = (HORIZONTAL_PADDING * layout.scale) / 2.0
     right_limit = layout.region.width - layout.right_overlap - side_padding
 
     # Center on the grid block so the button shares the buttons' vertical center
-    grid_height = layout.visible_rows * (layout.th + layout.gap) - layout.gap
-    y = layout.origin_y + layout.grid_offset_y + (grid_height - size) / 2.0
+    grid_height = max(0.0, layout.visible_rows * (layout.th + layout.gap) - layout.gap)
+    y = layout.origin_y + layout.grid_offset_y + (grid_height - height) / 2.0
 
-    # Always on the right of the grid (or scrollbar); sizing reserves its
-    # space and RIGHT/CENTER shift the grid left, so it never flips or hides.
+    # Always on the right of the grid (or scrollbar); an empty grid drops the
+    # tile gap so the button centers cleanly inside its panel. Sizing reserves
+    # the button's space and RIGHT/CENTER shift the grid left, so it never
+    # flips or hides.
     if sb := _get_scrollbar_layout(layout):
         base_x = sb.hit_right + gap
+    elif layout.total_cameras < 1:
+        base_x = layout.origin_x
     else:
         base_x = layout.origin_x + layout.grid_width + gap
-    if base_x + size <= right_limit:
-        return (round(base_x), round(y), size, size)
+    if base_x + width <= right_limit:
+        return (round(base_x), round(y), width, height)
     return None
 
 

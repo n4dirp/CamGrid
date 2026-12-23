@@ -17,11 +17,13 @@ from .gpu_draw import (
     _get_theme_colors,
 )
 from .grid_layout import (
+    ADD_BUTTON_LABEL,
     BADGE_FONT_ID,
     FONT_ID,
     FONT_SIZE,
     HORIZONTAL_PADDING,
     ICON_SIZE,
+    LABEL_ICON_GAP,
     PANEL_PADDING,
     SCROLLBAR_WIDTH,
     SCROLLBAR_WIDTH_HOVER,
@@ -483,9 +485,26 @@ def _draw_plus_button(layout: GridLayout, colors: dict):
     _draw_filled_rounded_rect(x, y, w, h, radius, fill)
     _draw_rounded_rect_border(x, y, w, h, radius, colors["tile_border"], 0.5 * layout.scale)
 
-    # Small add icon centered in the button.
     icon_size = round(ICON_SIZE * layout.scale)
-    _draw_icon("add", x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, layout.master_alpha)
+    if layout.total_cameras < 1:
+        # Empty grid: pair the icon with a text label, centered in the button.
+        blf.size(FONT_ID, layout.font_size)
+        text_w, _ = blf.dimensions(FONT_ID, ADD_BUTTON_LABEL)
+        _, ref_h = blf.dimensions(FONT_ID, "Ag")
+        content_w = icon_size + LABEL_ICON_GAP * layout.scale + text_w
+        cx = x + (w - content_w) / 2.0
+        _draw_icon("add", cx, y + (h - icon_size) / 2.0, icon_size, layout.master_alpha)
+        _draw_text_with_shadow(
+            FONT_ID,
+            ADD_BUTTON_LABEL,
+            cx + icon_size + LABEL_ICON_GAP * layout.scale,
+            y + (h - ref_h) / 2.0 + 1,
+            colors["tile_text"],
+            layout.scale,
+        )
+    else:
+        # Small add icon centered in the button.
+        _draw_icon("add", x + (w - icon_size) / 2, y + (h - icon_size) / 2, icon_size, layout.master_alpha)
 
 
 def _draw_camera_tiles(layout: GridLayout, colors: dict, prefs, active_scene):
