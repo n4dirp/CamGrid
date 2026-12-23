@@ -122,6 +122,6 @@ def _ensure_area_states():
                 target_region_pointer=region.as_pointer(),
                 enabled=show_by_default,
             )
-    if (live := _live_view3d_pointers()) is not None:
+    if GridState.areas and (live := _live_view3d_pointers()) is not None:
         for ptr in [ptr for ptr in GridState.areas if ptr not in live]:
             del GridState.areas[ptr]

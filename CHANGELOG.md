@@ -10,6 +10,13 @@
 ### Changed
 - Center alignment now shifts the grid to fit the available viewport space instead of shrinking it when a toolbar or sidebar is open
 
+### Fixed
+- Fixed the viewport staying in Solid shading with overlays hidden after the grid rendered camera previews
+- Fixed camera previews reloading for every camera whenever one camera was renamed, added, or removed
+- Fixed camera previews flickering and re-rendering endlessly when several 3D Viewports show the grid
+- Fixed camera previews not updating after changing a camera's type, field of view, or sensor settings
+- Fixed status badges on camera tiles cutting off text
+
 ## [1.8.0] - 2026-10-28
 
 ### Added

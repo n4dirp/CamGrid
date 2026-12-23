@@ -9,7 +9,6 @@ import bpy
 from .gpu_draw import (
     _draw_filled_rounded_rect,
     _draw_pill,
-    _draw_pill_border,
     _draw_rounded_rect_border,
     _draw_text_with_outline,
     _draw_text_with_shadow,
@@ -99,7 +98,7 @@ def _draw_background_panel(layout: GridLayout, colors: dict):
 
 
 def _draw_dot_tiles(layout: GridLayout, colors: dict):
-    """Draw camera tiles in DOTS mode — pill shapes with no text labels."""
+    """Draw camera tiles in DOTS mode — rounded rects with no text labels."""
     shadow_offset = SHADOW_OFFSET * layout.scale
     line_width = 0.15 * layout.scale
 
@@ -125,62 +124,38 @@ def _draw_dot_tiles(layout: GridLayout, colors: dict):
         else:
             base_col = colors["tile_default"]
 
-        draw_pill = False
-        if draw_pill:
-            # Draw the background shadow
-            _draw_pill(x, y - shadow_offset, layout.tw, layout.th, (0.0, 0.0, 0.0, 0.4))
+        radius = layout.radius
+        # Draw the background shadow
+        _draw_filled_rounded_rect(
+            x,
+            y - shadow_offset,
+            layout.tw,
+            layout.th,
+            radius,
+            _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha),
+        )
 
-            # Draw the tile background
-            _draw_pill(x, y, layout.tw, layout.th, base_col)
+        # Draw the tile background
+        _draw_filled_rounded_rect(x, y, layout.tw, layout.th, radius, base_col)
 
-            # Draw the tile highlight (if hovered)
-            if is_hovered:
-                _draw_pill(x, y, layout.tw, layout.th, _rgba(colors["text"], 0.04))
-
-            _draw_pill_border(x, y, layout.tw, layout.th, colors["tile_border"], line_width)
-
-            if selected:
-                _draw_pill_border(
-                    x,
-                    y,
-                    layout.tw,
-                    layout.th,
-                    colors["border_active"] if is_active_obj else colors["border_selected"],
-                    line_width,
-                )
-        else:
-            radius = layout.radius
-            # Draw the background shadow
+        # Draw the tile highlight (if hovered)
+        if is_hovered:
             _draw_filled_rounded_rect(
+                x, y, layout.tw, layout.th, radius, _rgba(colors["text"], 0.04 * layout.master_alpha)
+            )
+
+        _draw_rounded_rect_border(x, y, layout.tw, layout.th, radius, colors["tile_border"], line_width)
+
+        if selected:
+            _draw_rounded_rect_border(
                 x,
-                y - shadow_offset,
+                y,
                 layout.tw,
                 layout.th,
                 radius,
-                _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha),
+                colors["border_active"] if is_active_obj else colors["border_selected"],
+                line_width,
             )
-
-            # Draw the tile background
-            _draw_filled_rounded_rect(x, y, layout.tw, layout.th, radius, base_col)
-
-            # Draw the tile highlight (if hovered)
-            if is_hovered:
-                _draw_filled_rounded_rect(
-                    x, y, layout.tw, layout.th, radius, _rgba(colors["text"], 0.04 * layout.master_alpha)
-                )
-
-            _draw_rounded_rect_border(x, y, layout.tw, layout.th, radius, colors["tile_border"], line_width)
-
-            if selected:
-                _draw_rounded_rect_border(
-                    x,
-                    y,
-                    layout.tw,
-                    layout.th,
-                    radius,
-                    colors["border_active"] if is_active_obj else colors["border_selected"],
-                    line_width,
-                )
 
 
 def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
@@ -309,7 +284,7 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
     radius = 0
     ellipsis_width = blf.dimensions(font_id, "...")[0]
     badge_pad = 4 * layout.scale
-    max_t_w = layout.tw - (badge_pad * 2) * layout.scale
+    max_t_w = layout.tw - badge_pad * 2
     badge_font_size = max(6, int(FONT_SIZE * layout.scale))
     shadow_offset = SHADOW_OFFSET * layout.scale
 
@@ -704,7 +679,7 @@ def _draw_grid():
     if layout.master_alpha < 1.0:
         colors = {name: _alpha_mul(color, layout.master_alpha) for name, color in colors.items()}
 
-    _evict_orphaned_thumbnails(layout.cameras)
+    _evict_orphaned_thumbnails()
     _queue_missing_thumbnails(layout, prefs, active_scene)
 
     _draw_background_panel(layout, colors)

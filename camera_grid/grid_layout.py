@@ -6,7 +6,7 @@ import blf
 import bpy
 from bpy.types import Context, Region
 
-from .grid_state import GridState
+from .grid_state import AreaGridState, GridState
 from .helpers import (
     _edge_center,
     _get_asset_shelf_height,
@@ -205,6 +205,33 @@ def _filter_cameras(cameras, prefs, view_layer, space_data):
     return _get_fallback_cameras(cameras, view_layer), True, False
 
 
+def _update_scroll_to_active(
+    state: AreaGridState,
+    active_index: int,
+    columns: int,
+    effective_max_rows: int,
+    max_scroll: int,
+) -> None:
+    """Advance the grid scroll so the active camera's row stays visible."""
+    if active_index >= 0:
+        active_row = active_index // columns
+        if active_index != state.last_active_index:
+            if state.current_start_row == -1:
+                state.current_start_row = max(0, active_row - effective_max_rows // 2)
+            else:
+                if active_row < state.current_start_row:
+                    state.current_start_row = active_row
+                elif active_row >= state.current_start_row + effective_max_rows:
+                    state.current_start_row = active_row - effective_max_rows + 1
+        state.last_active_index = active_index
+    else:
+        if state.current_start_row == -1:
+            state.current_start_row = 0
+        state.last_active_index = -1
+
+    state.current_start_row = max(0, min(state.current_start_row, max_scroll))
+
+
 def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -> GridLayout | None:
     scene = scene or getattr(context, "scene", None)
     if not scene:
@@ -334,23 +361,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     total_rows = (total_cameras + columns - 1) // columns
     max_scroll = max(0, total_rows - effective_max_rows)
 
-    if active_index >= 0:
-        active_row = active_index // columns
-        if active_index != state.last_active_index:
-            if state.current_start_row == -1:
-                state.current_start_row = max(0, active_row - effective_max_rows // 2)
-            else:
-                if active_row < state.current_start_row:
-                    state.current_start_row = active_row
-                elif active_row >= state.current_start_row + effective_max_rows:
-                    state.current_start_row = active_row - effective_max_rows + 1
-        state.last_active_index = active_index
-    else:
-        if state.current_start_row == -1:
-            state.current_start_row = 0
-        state.last_active_index = -1
-
-    state.current_start_row = max(0, min(state.current_start_row, max_scroll))
+    _update_scroll_to_active(state, active_index, columns, effective_max_rows, max_scroll)
     start_row = state.current_start_row
 
     start_index = start_row * columns

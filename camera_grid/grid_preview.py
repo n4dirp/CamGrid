@@ -20,7 +20,8 @@ class ThumbnailManager:
     gen: int = 0
     pending: set[str] = set()
     stale: set[str] = set()
-    local_view_key: tuple[int, bool, bool, tuple[str, ...]] | None = None
+    local_view_key: tuple[int, bool, bool] | None = None
+    active_render_area: int | None = None
 
     in_preview_render: bool = False
     render_timer_active: bool = False
@@ -47,6 +48,10 @@ class ThumbnailManager:
         cls.gen += 1
         cls.in_preview_render = False
         cls.render_timer_active = False
+        try:
+            bpy.app.timers.unregister(_process_thumbnail_queue)
+        except ValueError:
+            pass
         cls.preview_rendered_count = 0
         cls.render_elapsed_ms = 0.0
         cls.prefer_non_rendered = False
@@ -119,6 +124,22 @@ class ThumbnailManager:
             space_view3d = target_area.spaces.active if target_area and target_area.type == "VIEW_3D" else None
             cls.cleanup_shading(space_view3d)
 
+    @classmethod
+    def _restore_render_area_shading(cls):
+        """Restore shading on the area previews were rendered from, if it still exists."""
+        area_ptr = cls.active_render_area
+        cls.active_render_area = None
+        space_view3d = None
+        window_manager = bpy.context.window_manager
+        if area_ptr is not None and window_manager:
+            area = next(
+                (a for w in window_manager.windows for a in w.screen.areas if a.as_pointer() == area_ptr),
+                None,
+            )
+            if area and area.type == "VIEW_3D":
+                space_view3d = area.spaces.active
+        cls.cleanup_shading(space_view3d)
+
 
 def _get_camera_state_signature(cam: bpy.types.Object, scene: bpy.types.Scene) -> tuple:
     mw = cam.matrix_world
@@ -127,10 +148,14 @@ def _get_camera_state_signature(cam: bpy.types.Object, scene: bpy.types.Scene) -
     return (
         matrix_tuple,
         getattr(cd, "lens", 0.0),
+        getattr(cd, "angle", 0.0),
         getattr(cd, "sensor_width", 0.0),
+        getattr(cd, "sensor_height", 0.0),
+        getattr(cd, "sensor_fit", "AUTO"),
         getattr(cd, "shift_x", 0.0),
         getattr(cd, "shift_y", 0.0),
         getattr(cd, "ortho_scale", 0.0),
+        getattr(cd, "type", "PERSP"),
     )
 
 
@@ -229,11 +254,12 @@ def _process_thumbnail_queue():
     context = bpy.context
     found = _find_thumbnail_render_area(context, prefer_non_rendered=ThumbnailManager.prefer_non_rendered)
     if not found:
-        ThumbnailManager.cleanup_shading()
+        ThumbnailManager._restore_render_area_shading()
         ThumbnailManager.render_timer_active = False
         ThumbnailManager.prefer_non_rendered = False
         return None
     target_area, state, region, layout = found
+    ThumbnailManager.active_render_area = target_area.as_pointer()
 
     space_view3d = target_area.spaces.active
     if not space_view3d or not layout:
@@ -336,6 +362,7 @@ def _process_thumbnail_queue():
 
     ThumbnailManager.render_timer_active = False
     ThumbnailManager.prefer_non_rendered = False
+    ThumbnailManager.active_render_area = None
     return None
 
 
@@ -404,10 +431,15 @@ def _render_thumbnail(cam, scene, depsgraph, space_view3d, region, tw, th):
 # ------------------------------------------------------------------------
 
 
-def _evict_orphaned_thumbnails(cameras: list[bpy.types.Object]):
-    existing = {c.name for c in cameras}
+def _evict_orphaned_thumbnails():
+    """Free cached thumbnails whose camera object no longer exists.
+
+    Only truly deleted cameras are evicted. Filtering (local view, collection
+    source) must not evict thumbnails other viewports still display; cache size
+    is bounded separately by the LRU eviction in the render queue.
+    """
     for cam_name in list(ThumbnailManager.cache.keys()):
-        if cam_name not in existing:
+        if bpy.data.objects.get(cam_name) is None:
             try:
                 ThumbnailManager.cache.pop(cam_name)[1].free()
             except Exception:
@@ -426,7 +458,6 @@ def _queue_missing_thumbnails(layout: GridLayout, prefs, active_scene):
             layout.area_pointer,
             layout.local_view_active,
             layout.local_view_filtered,
-            tuple(cam.name for cam in layout.cameras),
         )
         if ThumbnailManager.local_view_key != local_view_key:
             ThumbnailManager.invalidate()

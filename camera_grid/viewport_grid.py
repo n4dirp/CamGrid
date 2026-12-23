@@ -9,6 +9,7 @@ from bpy.app.handlers import persistent
 from bpy.props import StringProperty
 from bpy.types import Context, Event, Operator
 
+from .gpu_draw import _release_shaders
 from .grid_draw import _draw_grid
 from .grid_layout import (
     PANEL_PADDING,
@@ -224,6 +225,12 @@ def _add_camera_from_view(context, area, region=None):
 
     rv3d = area.spaces.active.region_3d
 
+    # Push the current state so the camera creation is undoable (Ctrl+Z reverts it).
+    try:
+        bpy.ops.ed.undo_push(message="Add Camera")
+    except RuntimeError:
+        pass
+
     # Create new camera data and object
     cam_data = bpy.data.cameras.new(name="Camera")
     cam_obj = bpy.data.objects.new(name="Camera", object_data=cam_data)
@@ -328,7 +335,10 @@ def _load_post_handler(_dummy):
 
 
 def toggle_grid(context: Context):
-    curr_area_ptr = context.area.as_pointer()
+    area = getattr(context, "area", None)
+    if area is None or area.type != "VIEW_3D":
+        return
+    curr_area_ptr = area.as_pointer()
     state = GridState.areas.get(curr_area_ptr)
 
     if state and state.enabled:
@@ -346,9 +356,10 @@ def toggle_grid(context: Context):
     if state:
         state.enabled = True
     else:
+        region = getattr(context, "region", None)
         GridState.areas[curr_area_ptr] = AreaGridState(
             target_area_pointer=curr_area_ptr,
-            target_region_pointer=context.region.as_pointer(),
+            target_region_pointer=region.as_pointer() if region else 0,
             enabled=True,
         )
 
@@ -383,6 +394,10 @@ class CAMGRID_OT_toggle_grid(Operator):
         "F5 - Refresh previews."
     )
     bl_options = {"INTERNAL"}
+
+    @classmethod
+    def poll(cls, context):
+        return context.area is not None and context.area.type == "VIEW_3D"
 
     def execute(self, context):
         toggle_grid(context)
@@ -854,9 +869,10 @@ class CAMGRID_OT_frame_camera(Operator):
     @classmethod
     def poll(cls, context):
         return (
-            getattr(getattr(context, "space_data", None), "region_3d", None) is not None
+            context.area is not None
             and context.area.type == "VIEW_3D"
-            and context.scene.camera
+            and getattr(getattr(context, "space_data", None), "region_3d", None) is not None
+            and context.scene.camera is not None
         )
 
     def execute(self, context):
@@ -1012,3 +1028,4 @@ def unregister():
             pass
         GridState.handler = None
     GridState.reset()
+    _release_shaders()

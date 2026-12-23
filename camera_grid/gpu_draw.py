@@ -227,6 +227,16 @@ def _get_texture_shader() -> gpu.types.GPUShader:
     return _TEXTURE_SHADER
 
 
+def _release_shaders() -> None:
+    """Drop shader references on unload so they are recreated on reload."""
+    global _FILL_SDF_SHADER, _BORDER_SDF_SHADER, _PILL_SHADER, _PILL_BORDER_SHADER, _TEXTURE_SHADER
+    _FILL_SDF_SHADER = None
+    _BORDER_SDF_SHADER = None
+    _PILL_SHADER = None
+    _PILL_BORDER_SHADER = None
+    _TEXTURE_SHADER = None
+
+
 def _theme_rgba(path: str, default: tuple[float, ...]):
     """Fetch a theme color via _theme, guaranteeing a 4-element RGBA tuple."""
     result = _theme(path, default)
