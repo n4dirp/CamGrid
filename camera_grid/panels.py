@@ -27,17 +27,16 @@ def draw_filter_section(layout, prefs, props):
 
 def draw_layout_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_ui", default_closed=False)
-    header.label(text="Layout")
+    header.label(text="Overlay")
     if body:
-        body.prop(prefs.settings, "master_alpha", text="Panel Opacity")
-        body.separator(factor=0.5)
+        body.prop(prefs.settings, "show_by_default", text="Show by Default")
 
         col = body.column()
         col.label(text="Alignment")
         col.row().prop(prefs.settings, "alignment", expand=True)
         col = body.column()
         col.label(text="Display Mode")
-        col.prop(prefs.settings, "display_mode", text="")
+        col.prop(prefs.settings, "display_mode", text="Mode", expand=True)
 
         body.separator(factor=0.5)
         draw_display_options_section(body, prefs)
@@ -77,13 +76,15 @@ def draw_display_options_section(layout, prefs):
         elif prefs.settings.display_mode == "TILES":
             body.prop(prefs.settings, "show_status_icons", text="Status Icons")
 
-        col = body.column(heading="Buttons")
-        col.prop(prefs.settings, "show_add_button", text="New Camera")
+        body.separator(factor=0.5)
+        body.prop(prefs.settings, "show_add_button", text="Add Camera Button")
+        body.separator(factor=0.5)
+        body.prop(prefs.settings, "master_alpha", text="Panel Opacity")
 
 
 def draw_footer_info_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_footer_info", default_closed=False)
-    header.label(text="Footer")
+    header.label(text="Footer Info")
     if body:
         grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
@@ -158,9 +159,8 @@ class CAMGRID_PT_grid_popup(Panel):
         props = context.scene.camgrid_props
 
         layout.label(text="Camera Grid")
-        row = layout.column(heading="Overlay")
-        row.prop(prefs.settings, "show_by_default", text="Show by Default")
-        layout.separator()
+
+        # layout.separator()
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs)
         # draw_footer_info_section(layout, prefs)
@@ -198,10 +198,6 @@ class CAMGRID_PT_grid_sidebar(Panel):
             row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
         layout.operator("camgrid.frame_camera", icon="MOD_LENGTH")
 
-        col = layout.column(heading="Overlay")
-        col.prop(prefs.settings, "show_by_default", text="Show by Default")
-
-        layout.separator()
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs)
         draw_interaction_section(layout, prefs)
