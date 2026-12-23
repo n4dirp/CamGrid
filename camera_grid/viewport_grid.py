@@ -480,8 +480,8 @@ class CAMGRID_OT_interactive_grid(Operator):
             and layout
             and layout.total_rows > layout.visible_rows
         ):
-            bottom_edge = layout.origin_y
-            top_edge = layout.origin_y + layout.visible_rows * (layout.th + layout.gap)
+            bottom_edge = layout.origin_y + layout.grid_offset_y
+            top_edge = layout.origin_y + layout.grid_offset_y + layout.visible_rows * (layout.th + layout.gap)
             now = time.monotonic()
             if (
                 my < bottom_edge
@@ -749,6 +749,7 @@ class CAMGRID_OT_frame_camera(Operator):
         grid_top = (
             (
                 layout.origin_y
+                + layout.grid_offset_y
                 + layout.visible_rows * (layout.th + layout.gap)
                 - layout.gap
                 + PANEL_PADDING * scale
@@ -869,4 +870,5 @@ def unregister():
             bpy.types.SpaceView3D.draw_handler_remove(GridState.handler, "WINDOW")
         except (ValueError, AttributeError):
             pass
+        GridState.handler = None
     GridState.reset()

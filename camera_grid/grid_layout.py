@@ -76,6 +76,7 @@ class GridLayout:
     total_rows: int
     font_size: int
     info_offset_y: float
+    grid_offset_y: float
     grid_width: float
     grid_alignment: str
     visible_rows: int
@@ -350,6 +351,13 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     actual_columns = min(columns, total_cameras)
     grid_width = actual_columns * (tw + gap) - gap
 
+    visible_rows = min(effective_max_rows, total_rows - start_row)
+    grid_height = visible_rows * (th + gap) - gap
+    plus_height = PLUS_BUTTON_SIZE * scale if prefs.settings.show_add_button else 0.0
+    # Center the camera buttons in the content box so the add button, which
+    # can be taller than a short grid, shares the same vertical center.
+    grid_offset_y = (max(grid_height, plus_height) - grid_height) / 2.0
+
     # The add button always sits on the right, so its extent (gap + button,
     # past the scrollbar hit zone when one is shown) counts toward the
     # grid's right edge for RIGHT and CENTER.
@@ -393,9 +401,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         total_rows=total_rows,
         font_size=max(8, int(FONT_SIZE * scale)),
         info_offset_y=INFO_TEXT_OFFSET_Y * scale,
+        grid_offset_y=grid_offset_y,
         grid_width=grid_width,
         grid_alignment=prefs.settings.alignment,
-        visible_rows=min(effective_max_rows, total_rows - start_row),
+        visible_rows=visible_rows,
         effective_max_rows=effective_max_rows,
         left_overlap=left_overlap,
         right_overlap=right_overlap,
@@ -416,6 +425,7 @@ def _get_scrollbar_layout(layout: GridLayout) -> ScrollbarLayout | None:
     sb_w = SCROLLBAR_WIDTH * layout.scale
     track_right = layout.origin_x + layout.grid_width + sb_w + 1 * layout.scale
     track_h = layout.effective_max_rows * (layout.th + layout.gap) - layout.gap
+    track_bottom = layout.origin_y + layout.grid_offset_y
 
     visible_rows = layout.effective_max_rows
     thumb_ratio = visible_rows / layout.total_rows
@@ -423,15 +433,15 @@ def _get_scrollbar_layout(layout: GridLayout) -> ScrollbarLayout | None:
     max_scroll = layout.total_rows - visible_rows
 
     thumb_t = 1.0 - layout.start_row / max_scroll if max_scroll > 0 else 0.0
-    thumb_y = layout.origin_y + (track_h - thumb_h) * thumb_t
+    thumb_y = track_bottom + (track_h - thumb_h) * thumb_t
 
     hit_width = 12 * layout.scale
     hit_right = track_right + 2 * layout.scale
     hit_left = hit_right - hit_width
     return ScrollbarLayout(
         track_right=track_right,
-        track_bottom=layout.origin_y,
-        track_top=layout.origin_y + track_h,
+        track_bottom=track_bottom,
+        track_top=track_bottom + track_h,
         track_h=track_h,
         thumb_y=thumb_y,
         thumb_h=thumb_h,
@@ -451,7 +461,9 @@ def _get_tile_at_mouse(layout: GridLayout, mouse_x: float, mouse_y: float) -> in
         column = i % layout.columns
         drawn_row = (i // layout.columns) - layout.start_row
         box_x = layout.origin_x + column * (layout.tw + layout.gap)
-        box_y = layout.origin_y + (layout.visible_rows - 1 - drawn_row) * (layout.th + layout.gap)
+        box_y = (
+            layout.origin_y + layout.grid_offset_y + (layout.visible_rows - 1 - drawn_row) * (layout.th + layout.gap)
+        )
 
         if box_x <= mouse_x <= box_x + layout.tw and box_y <= mouse_y <= box_y + layout.th:
             return i
@@ -462,7 +474,7 @@ def _is_mouse_in_grid(layout: GridLayout, mouse_x: float, mouse_y: float) -> boo
     grid_left = layout.origin_x - layout.gap
     grid_right = layout.origin_x + layout.grid_width + layout.gap
     grid_bottom = layout.origin_y - layout.gap
-    grid_top = layout.origin_y + layout.visible_rows * (layout.th + layout.gap)
+    grid_top = layout.origin_y + layout.grid_offset_y + layout.visible_rows * (layout.th + layout.gap)
 
     if sb := _get_scrollbar_layout(layout):
         grid_right = max(grid_right, sb.hit_right)
@@ -480,8 +492,9 @@ def _get_plus_button_rect(layout: GridLayout) -> tuple[float, float, float, floa
     side_padding = (HORIZONTAL_PADDING * layout.scale) / 2.0
     right_limit = layout.region.width - layout.right_overlap - side_padding
 
-    # Align with the top row of the grid
-    top_y = layout.origin_y + (layout.visible_rows - 1) * (layout.th + layout.gap)
+    # Center on the grid block so the button shares the buttons' vertical center
+    grid_height = layout.visible_rows * (layout.th + layout.gap) - layout.gap
+    y = layout.origin_y + layout.grid_offset_y + (grid_height - size) / 2.0
 
     # Always on the right of the grid (or scrollbar); sizing reserves its
     # space and RIGHT/CENTER shift the grid left, so it never flips or hides.
@@ -490,7 +503,7 @@ def _get_plus_button_rect(layout: GridLayout) -> tuple[float, float, float, floa
     else:
         base_x = layout.origin_x + layout.grid_width + gap
     if base_x + size <= right_limit:
-        return (base_x, top_y, size, size)
+        return (round(base_x), round(y), size, size)
     return None
 
 

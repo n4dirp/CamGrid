@@ -57,7 +57,13 @@ def _draw_background_panel(layout: GridLayout, colors: dict):
     bg_margin = PANEL_PADDING * layout.scale
     g_left, g_right = _panel_horizontal_bounds(layout)
     g_bottom = layout.origin_y - bg_margin
-    g_top = layout.origin_y + layout.th * layout.visible_rows + (layout.visible_rows - 1) * layout.gap + bg_margin
+    g_top = (
+        layout.origin_y
+        + layout.grid_offset_y
+        + layout.th * layout.visible_rows
+        + (layout.visible_rows - 1) * layout.gap
+        + bg_margin
+    )
 
     # Wrap the plus button inside the panel so it reads as part of the layout.
     if plus := _get_plus_button_rect(layout):
@@ -99,6 +105,7 @@ def _draw_dot_tiles(layout: GridLayout, colors: dict):
         x = round(layout.origin_x + (i % layout.columns) * (layout.tw + layout.gap))
         y = round(
             layout.origin_y
+            + layout.grid_offset_y
             + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (layout.th + layout.gap)
         )
 
@@ -191,8 +198,10 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
         x = layout.origin_x + (i % layout.columns) * (layout.tw + layout.gap)
-        y = layout.origin_y + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (
-            layout.th + layout.gap
+        y = (
+            layout.origin_y
+            + layout.grid_offset_y
+            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (layout.th + layout.gap)
         )
 
         if y > layout.region.height or y + layout.th < 0:
@@ -306,8 +315,10 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
         x = layout.origin_x + (i % layout.columns) * (layout.tw + layout.gap)
-        y = layout.origin_y + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (
-            layout.th + layout.gap
+        y = (
+            layout.origin_y
+            + layout.grid_offset_y
+            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * (layout.th + layout.gap)
         )
 
         if y > layout.region.height or y + layout.th < 0:
