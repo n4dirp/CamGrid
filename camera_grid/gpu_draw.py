@@ -267,7 +267,7 @@ def _draw_text_with_shadow(font_id: int, text: str, x: float, y: float, color: t
     if len(color) == 3:
         color = color + (1.0,)
     blf.enable(font_id, blf.SHADOW)
-    blf.shadow(font_id, 3, 0, 0, 0, 255)
+    blf.shadow(font_id, 3, 0, 0, 0, color[3])
     blf.shadow_offset(font_id, 0, -int(scale))
     blf.position(font_id, x, y, 0)
     blf.color(font_id, *color)

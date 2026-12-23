@@ -139,9 +139,10 @@ def _get_left_right_overlap(area: bpy.types.Area) -> tuple[int, int]:
 def _compute_outline_color(rgb: tuple[float, ...]) -> tuple[float, float, float, float]:
     """Compute an appropriate black or white outline color based on input luminance for contrast."""
     luminance = rgb[0] * LUMINANCE_R + rgb[1] * LUMINANCE_G + rgb[2] * LUMINANCE_B
+    alpha = rgb[3] if len(rgb) > 3 else 1.0
     if luminance > OUTLINE_LUMINANCE_THRESHOLD:
-        return (0.0, 0.0, 0.0, OUTLINE_ALPHA)
-    return (1.0, 1.0, 1.0, OUTLINE_ALPHA)
+        return (0.0, 0.0, 0.0, OUTLINE_ALPHA * alpha)
+    return (1.0, 1.0, 1.0, OUTLINE_ALPHA * alpha)
 
 
 def _action_slot_is_animated(action, slot_handle) -> bool:

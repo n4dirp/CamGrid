@@ -79,12 +79,12 @@ def draw_display_options_section(layout, prefs):
         body.separator(factor=0.5)
         body.prop(prefs.settings, "show_add_button", text="Add Camera Button")
         body.separator(factor=0.5)
-        body.prop(prefs.settings, "master_alpha", text="Panel Opacity")
+        body.prop(prefs.settings, "master_alpha", text="Opacity")
 
 
 def draw_footer_info_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_footer_info", default_closed=False)
-    header.label(text="Footer Info")
+    header.label(text="Info")
     if body:
         grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
