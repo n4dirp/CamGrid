@@ -20,6 +20,7 @@ from .grid_layout import (
     BADGE_FONT_ID,
     FONT_ID,
     FONT_SIZE,
+    HORIZONTAL_PADDING,
     ICON_SIZE,
     PANEL_PADDING,
     SCROLLBAR_WIDTH,
@@ -38,7 +39,7 @@ from .grid_preview import (
     _queue_missing_thumbnails,
 )
 from .grid_state import GridState, _ensure_area_states
-from .helpers import _alpha_mul, _camera_anim_flags, _rgba
+from .helpers import _alpha_mul, _camera_anim_flags, _edge_center, _rgba
 from .icons import _draw_icon
 
 
@@ -642,7 +643,15 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
     elif layout.grid_alignment == "RIGHT":
         ix = panel_right - iw
     else:
-        ix = panel_left + (panel_right - panel_left - iw) / 2
+        # Center on the panel, shifting only when it would clip a bound: the
+        # right edge stops at the sidebar and the left at the viewport edge.
+        side_padding = (HORIZONTAL_PADDING * layout.scale) / 2.0
+        ix = _edge_center(
+            (panel_left + panel_right) / 2.0,
+            iw,
+            layout.left_overlap + side_padding,
+            layout.region.width - layout.right_overlap,
+        )
 
     iy = layout.origin_y - layout.info_offset_y
 
