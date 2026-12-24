@@ -75,7 +75,7 @@ def draw_display_options_section(layout, prefs):
             sub = col.column(align=True)
             sub.prop(prefs.settings, "max_rows", text="Max Rows")
             sub.prop(prefs.settings, "max_columns", text="Max Columns")
-            body.prop(prefs.settings, "tile_size", text="Width")
+            body.prop(prefs.settings, "tile_size", text="Max Width")
 
         if prefs.settings.display_mode == "THUMBNAILS":
             grid = body.grid_flow(columns=2, row_major=False, align=True)

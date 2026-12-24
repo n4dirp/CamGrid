@@ -8,6 +8,7 @@ from bpy.types import Context, Region
 
 from .grid_state import AreaGridState, GridState
 from .helpers import (
+    _camera_anim_flags,
     _edge_center,
     _get_asset_shelf_height,
     _get_bottom_header_height,
@@ -24,8 +25,8 @@ from .helpers import (
 DOT_WIDTH = 16
 DOT_HEIGHT = 10
 TILE_HEIGHT = 20
-TILE_GAP = 2
-GROUP_TILE_GAP = 2
+TILE_GAP = 3
+GROUP_TILE_GAP = 1
 ROW_GAP = 5
 PLUS_BUTTON_GAP = 4
 PANEL_PADDING = 5
@@ -42,7 +43,7 @@ SCROLLBAR_MIN_THUMB = 8
 FONT_SIZE = 11
 COLLECTION_FONT_SIZE = 9
 COLLECTION_BAR_HEIGHT = 12
-COLLECTION_CARD_GAP = 2
+COLLECTION_CARD_GAP = 1
 COLLECTION_ICON_GAP = 3
 FONT_ID = 0
 BADGE_FONT_ID = 0
@@ -55,6 +56,7 @@ PLUS_BUTTON_SIZE = 20
 ADD_BUTTON_LABEL = "Add Camera"
 LABEL_PADDING = 6
 LABEL_ICON_GAP = 5
+LABEL_TEXT_PADDING = 8
 
 
 # ------------------------------------------------------------------------
@@ -113,11 +115,32 @@ class GridLayout:
     row_gap: float
     row_pitch: float
     tile_offsets: list[float]
+    tile_widths: list[float]
+    single_collection: bool
 
     @property
     def bar_offset(self) -> float:
         """Return the distance from the grid origin to the bottom tile row."""
         return self.collection_card_gap + self.collection_bar_h
+
+    def height_for_rows(self, rows: int) -> float:
+        """Return the height of *rows* tile rows, including any collection card below them."""
+        if rows <= 0:
+            return 0.0
+        return rows * self.row_pitch - self.row_gap + (self.bar_offset if self.single_collection else 0.0)
+
+    def tile_width(self, index: int) -> float:
+        """Return the width of the tile at *index* in the camera list."""
+        if 0 <= index < len(self.tile_widths):
+            return self.tile_widths[index]
+        return self.tw
+
+    def tile_bottom_offset(self, visible_row: int) -> float:
+        """Return the offset from the grid origin to the bottom of a visible row.
+
+        *visible_row* counts from the top of the visible window, starting at zero.
+        """
+        return self.bar_offset + (self.visible_rows - 1 - visible_row) * self.row_pitch
 
 
 @dataclass(slots=True, kw_only=True)
@@ -264,16 +287,64 @@ def _camera_collection_name(cam: bpy.types.Object) -> str:
         return ""
 
 
-def _row_tile_width(names: list[str], start: int, count: int, tw: float, gap: float, group_gap: float) -> float:
+def _label_tile_width(
+    cam: bpy.types.Object, max_width: float, font_size: int, scale: float, show_status_icons: bool
+) -> float:
+    """Return a label tile width fitted to the camera name, capped at *max_width*."""
+    blf.size(FONT_ID, font_size)
+    needed = blf.dimensions(FONT_ID, cam.name)[0] + LABEL_TEXT_PADDING * scale
+    if show_status_icons:
+        anim_flags = _camera_anim_flags(cam)
+        icon_count = int(anim_flags[0]) + int(anim_flags[1])
+        needed += icon_count * (ICON_SIZE * scale + 5 * scale)
+    return min(needed, max_width)
+
+
+def _row_tile_width(
+    widths: list[float],
+    names: list[str],
+    start: int,
+    count: int,
+    gap: float,
+    group_gap: float,
+    use_collection_gaps: bool = True,
+) -> float:
     """Return the width of one tile row, with tighter gaps inside a collection run."""
-    width = count * tw
+    width = sum(widths[start : start + count])
     for i in range(start + 1, start + count):
-        width += group_gap if names[i] == names[i - 1] else gap
+        width += group_gap if (use_collection_gaps and names[i] == names[i - 1]) else gap
     return width
 
 
+def _max_row_width(
+    widths: list[float],
+    names: list[str],
+    columns: int,
+    total_cameras: int,
+    gap: float,
+    group_gap: float,
+    use_collection_gaps: bool = True,
+) -> float:
+    """Return the width of the widest tile row for *columns* tiles per row."""
+    if total_cameras < 1 or columns < 1:
+        return 0.0
+    return max(
+        _row_tile_width(
+            widths, names, r * columns, min(columns, total_cameras - r * columns), gap, group_gap, use_collection_gaps
+        )
+        for r in range((total_cameras + columns - 1) // columns)
+    )
+
+
 def _visible_tile_offsets(
-    names: list[str], start_index: int, end_index: int, columns: int, tw: float, gap: float, group_gap: float
+    widths: list[float],
+    names: list[str],
+    start_index: int,
+    end_index: int,
+    columns: int,
+    gap: float,
+    group_gap: float,
+    use_collection_gaps: bool = True,
 ) -> list[float]:
     """Return each visible tile's x offset within its row."""
     offsets: list[float] = []
@@ -281,8 +352,8 @@ def _visible_tile_offsets(
         if i % columns == 0 or not offsets:
             offsets.append(0.0)
         else:
-            step_gap = group_gap if names[i] == names[i - 1] else gap
-            offsets.append(offsets[-1] + tw + step_gap)
+            step_gap = group_gap if (use_collection_gaps and names[i] == names[i - 1]) else gap
+            offsets.append(offsets[-1] + widths[i - 1] + step_gap)
     return offsets
 
 
@@ -363,14 +434,32 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         effective_max_rows = prefs.settings.max_rows
 
     gap = TILE_GAP * scale
+    font_size = max(8, int(FONT_SIZE * scale))
+    is_label_mode = prefs.settings.display_mode == "TILES"
+    if is_label_mode and total_cameras:
+        tile_widths = [
+            _label_tile_width(cam, tw, font_size, scale, prefs.settings.show_status_icons) for cam in cameras
+        ]
+    else:
+        tile_widths = [tw] * total_cameras
     collection_bar_h = (
         COLLECTION_BAR_HEIGHT * scale
         if prefs.settings.show_collection_bar and prefs.settings.display_mode != "DOTS" and total_cameras >= 1
         else 0.0
     )
     collection_card_gap = COLLECTION_CARD_GAP * scale if collection_bar_h else 0.0
-    row_gap = ROW_GAP * scale if collection_bar_h else gap
-    row_pitch = th + collection_card_gap + collection_bar_h + row_gap
+    card_offset = collection_card_gap + collection_bar_h
+    collection_names_all = [_camera_collection_name(cam) for cam in cameras] if collection_bar_h else []
+    single_collection = bool(
+        collection_names_all
+        and collection_names_all[0]
+        and all(name == collection_names_all[0] for name in collection_names_all)
+    )
+    # With one shared collection the card sits under the bottom row only, so
+    # rows separate by GROUP_TILE_GAP instead of ROW_GAP.
+    row_gap = GROUP_TILE_GAP * scale if single_collection else ROW_GAP * scale if collection_bar_h else gap
+    single_card_offset = card_offset if single_collection else 0.0
+    row_pitch = th + row_gap if single_collection else th + card_offset + row_gap
     widget_roundness = _theme("user_interface.wcol_regular.roundness", 0)
     panel_roundness = _theme("user_interface.panel_roundness", 0)
     tile_radius = widget_roundness * 10.0 * scale
@@ -399,7 +488,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
             content_width = (button_count * PLUS_BUTTON_SIZE + (button_count - 1) * PLUS_BUTTON_GAP) * scale
     else:
         content_width = 0.0
-    tile_height = row_pitch - row_gap if camera_buttons_visible else 0.0
+    tile_height = row_pitch - row_gap + single_card_offset if camera_buttons_visible else 0.0
     button_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
     min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + max(tile_height, button_height) + info_reserve
     min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + content_width
@@ -407,7 +496,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         return None
 
     max_avail_height = float(region.height) - GRID_TOP_SAFE_ZONE - bottom_margin - info_reserve
-    max_fit_rows = max(1, int((max_avail_height + row_gap) / row_pitch))
+    max_fit_rows = max(1, int((max_avail_height + row_gap - single_card_offset) / row_pitch))
     effective_max_rows = min(effective_max_rows, max_fit_rows)
 
     side_padding = (HORIZONTAL_PADDING * scale) / 2.0
@@ -428,7 +517,8 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         reserve = (button_count * (PLUS_BUTTON_SIZE + PLUS_BUTTON_GAP) + SCROLLBAR_WIDTH + 3) * scale
         max_available_width = max(0.0, max_available_width - reserve)
 
-    max_cols = max(1, int(max_available_width / (tw + gap)))
+    column_width = sum(tile_widths) / len(tile_widths) if is_label_mode and tile_widths else tw
+    max_cols = max(1, int(max_available_width / (column_width + gap)))
     max_cols_pref = (
         prefs.settings.preview_max_columns
         if prefs.settings.display_mode == "THUMBNAILS"
@@ -438,7 +528,19 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     )
     max_cols = min(max_cols, max_cols_pref)
 
-    columns = _optimize_grid_columns(total_cameras, max_cols, effective_max_rows, max_available_width, tw, gap)
+    columns = _optimize_grid_columns(
+        total_cameras, max_cols, effective_max_rows, max_available_width, column_width, gap
+    )
+    if is_label_mode and total_cameras:
+        width_names = collection_names_all if collection_bar_h else [""] * total_cameras
+        while (
+            columns > 1
+            and _max_row_width(
+                tile_widths, width_names, columns, total_cameras, gap, GROUP_TILE_GAP * scale, bool(collection_bar_h)
+            )
+            > max_available_width
+        ):
+            columns -= 1
     active_camera = scene.camera
     active_object = view_layer.objects.active if view_layer else None
     active_index = cameras.index(active_camera) if active_camera in cameras else -1
@@ -451,23 +553,14 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
 
     start_index = start_row * columns
     end_index = min(total_cameras, start_index + effective_max_rows * columns)
-    actual_columns = min(columns, total_cameras)
-    if collection_bar_h:
-        group_gap = GROUP_TILE_GAP * scale
-        collection_names = [_camera_collection_name(cam) for cam in cameras]
-        tile_offsets = _visible_tile_offsets(collection_names, start_index, end_index, columns, tw, gap, group_gap)
-        grid_width = max(
-            (
-                _row_tile_width(
-                    collection_names, r * columns, min(columns, total_cameras - r * columns), tw, gap, group_gap
-                )
-                for r in range(total_rows)
-            ),
-            default=0.0,
-        )
-    else:
-        tile_offsets = [(i % columns) * (tw + gap) for i in range(start_index, end_index)]
-        grid_width = max(0.0, actual_columns * (tw + gap) - gap)
+    group_gap = GROUP_TILE_GAP * scale
+    width_names = collection_names_all if collection_bar_h else [""] * total_cameras
+    tile_offsets = _visible_tile_offsets(
+        tile_widths, width_names, start_index, end_index, columns, gap, group_gap, bool(collection_bar_h)
+    )
+    grid_width = _max_row_width(
+        tile_widths, width_names, columns, total_cameras, gap, group_gap, bool(collection_bar_h)
+    )
 
     visible_rows = min(effective_max_rows, total_rows - start_row)
     if not show_camera_buttons:
@@ -475,7 +568,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         visible_rows = 0
         grid_width = 0.0
         tile_offsets = []
-    grid_height = max(0.0, visible_rows * row_pitch - row_gap)
+    grid_height = max(0.0, visible_rows * row_pitch - row_gap + (single_card_offset if visible_rows else 0.0))
     plus_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
     # Center the camera buttons in the content box so the add button, which
     # can be taller than a short grid, shares the same vertical center.
@@ -533,7 +626,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         local_view_active=local_view_active,
         local_view_filtered=local_view_filtered,
         total_rows=total_rows,
-        font_size=max(8, int(FONT_SIZE * scale)),
+        font_size=font_size,
         info_offset_y=INFO_TEXT_OFFSET_Y * scale,
         footer_on_top=footer_on_top,
         grid_offset_y=grid_offset_y,
@@ -559,6 +652,8 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         row_gap=row_gap,
         row_pitch=row_pitch,
         tile_offsets=tile_offsets,
+        tile_widths=tile_widths,
+        single_collection=single_collection,
     )
 
 
@@ -568,7 +663,7 @@ def _get_scrollbar_layout(layout: GridLayout) -> ScrollbarLayout | None:
 
     sb_w = SCROLLBAR_WIDTH * layout.scale
     track_right = layout.origin_x + layout.grid_width + sb_w + 1 * layout.scale
-    track_h = layout.effective_max_rows * layout.row_pitch - layout.row_gap
+    track_h = layout.height_for_rows(layout.effective_max_rows)
     track_bottom = layout.origin_y + layout.grid_offset_y
 
     visible_rows = layout.effective_max_rows
@@ -604,14 +699,9 @@ def _get_tile_at_mouse(layout: GridLayout, mouse_x: float, mouse_y: float) -> in
     for i in range(layout.start_index, layout.end_index):
         drawn_row = (i // layout.columns) - layout.start_row
         box_x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
-        box_y = (
-            layout.origin_y
-            + layout.grid_offset_y
-            + layout.bar_offset
-            + (layout.visible_rows - 1 - drawn_row) * layout.row_pitch
-        )
+        box_y = layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset(drawn_row)
 
-        if box_x <= mouse_x <= box_x + layout.tw and box_y <= mouse_y <= box_y + layout.th:
+        if box_x <= mouse_x <= box_x + layout.tile_width(i) and box_y <= mouse_y <= box_y + layout.th:
             return i
     return None
 
@@ -620,7 +710,7 @@ def _is_mouse_in_grid(layout: GridLayout, mouse_x: float, mouse_y: float) -> boo
     grid_left = layout.origin_x - layout.gap
     grid_right = layout.origin_x + layout.grid_width + layout.gap
     grid_bottom = layout.origin_y - layout.row_gap
-    grid_top = layout.origin_y + layout.grid_offset_y + layout.visible_rows * layout.row_pitch
+    grid_top = layout.origin_y + layout.grid_offset_y + layout.height_for_rows(layout.visible_rows)
 
     if sb := _get_scrollbar_layout(layout):
         grid_right = max(grid_right, sb.hit_right)
@@ -655,7 +745,7 @@ def _get_button_row_rects(
     right_limit = layout.region.width - layout.right_overlap - side_padding
 
     # Center on the grid block so the buttons share the buttons' vertical center
-    grid_height = max(0.0, layout.visible_rows * layout.row_pitch - layout.row_gap)
+    grid_height = layout.height_for_rows(layout.visible_rows)
     y = layout.origin_y + layout.grid_offset_y + (grid_height - height) / 2.0
 
     if sb := _get_scrollbar_layout(layout):

@@ -27,6 +27,7 @@ from .grid_layout import (
     ICON_SIZE,
     INFO_TEXT_TOP_GAP,
     LABEL_ICON_GAP,
+    LABEL_TEXT_PADDING,
     PANEL_PADDING,
     SCROLLBAR_WIDTH,
     SCROLLBAR_WIDTH_HOVER,
@@ -66,12 +67,7 @@ def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
 def _panel_top_y(layout: GridLayout) -> float:
     """Return the panel's top edge, wrapping the button row."""
     bg_margin = PANEL_PADDING * layout.scale
-    g_top = (
-        layout.origin_y
-        + layout.grid_offset_y
-        + max(0.0, layout.visible_rows * layout.row_pitch - layout.row_gap)
-        + bg_margin
-    )
+    g_top = layout.origin_y + layout.grid_offset_y + layout.height_for_rows(layout.visible_rows) + bg_margin
     for rect in (_get_list_button_rect(layout), _get_plus_button_rect(layout)):
         if rect:
             _, by, _, bh = rect
@@ -121,10 +117,7 @@ def _draw_dot_tiles(layout: GridLayout, colors: dict):
         cam = layout.cameras[i]
         x = round(layout.origin_x + layout.tile_offsets[i - layout.start_index])
         y = round(
-            layout.origin_y
-            + layout.grid_offset_y
-            + layout.bar_offset
-            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * layout.row_pitch
+            layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset((i // layout.columns) - layout.start_row)
         )
 
         if y > layout.region.height or y + layout.th < 0:
@@ -184,20 +177,16 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
     line_width = 0.5 * layout.scale
     ellipsis_width = blf.dimensions(font_id, "...")[0]
     inset = line_width * 2
-    max_t_w = layout.tw - 8 * layout.scale
     icon_size = ICON_SIZE * layout.scale
     icon_pad = 5 * layout.scale
     radius = layout.radius
 
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
+        tile_w = layout.tile_width(i)
+        max_t_w = tile_w - LABEL_TEXT_PADDING * layout.scale
         x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
-        y = (
-            layout.origin_y
-            + layout.grid_offset_y
-            + layout.bar_offset
-            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * layout.row_pitch
-        )
+        y = layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset((i // layout.columns) - layout.start_row)
 
         if y > layout.region.height or y + layout.th < 0:
             continue
@@ -214,31 +203,31 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
 
         # Draw the background shadow
         _draw_filled_rounded_rect(
-            x, y - shadow_offset, layout.tw, layout.th, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha)
+            x, y - shadow_offset, tile_w, layout.th, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha)
         )
 
         # Draw the tile background
-        _draw_filled_rounded_rect(x, y, layout.tw, layout.th, radius * 1.25, base_col)
+        _draw_filled_rounded_rect(x, y, tile_w, layout.th, radius * 1.25, base_col)
 
         # Draw the tile highlight (if hovered)
         if is_hovered:
             _draw_filled_rounded_rect(
-                x, y, layout.tw, layout.th, radius, _rgba(colors["text"], 0.04 * layout.master_alpha)
+                x, y, tile_w, layout.th, radius, _rgba(colors["text"], 0.04 * layout.master_alpha)
             )
 
-        _draw_rounded_rect_border(x, y, layout.tw, layout.th, radius, colors["tile_border"], line_width * 0.5)
+        _draw_rounded_rect_border(x, y, tile_w, layout.th, radius, colors["tile_border"], line_width * 0.5)
 
         # Draw the tile border (if selected or active)
         if selected:
             border_col = colors["border_active"] if is_active_obj else colors["border_selected"]
-            _draw_rounded_rect_border(x, y, layout.tw, layout.th, radius, border_col, line_width)
+            _draw_rounded_rect_border(x, y, tile_w, layout.th, radius, border_col, line_width)
 
             if selected and is_active:
-                if layout.tw - 2 * inset > 0 and layout.th - 2 * inset > 0:
+                if tile_w - 2 * inset > 0 and layout.th - 2 * inset > 0:
                     _draw_rounded_rect_border(
                         x + inset,
                         y + inset,
-                        layout.tw - 2 * inset,
+                        tile_w - 2 * inset,
                         layout.th - 2 * inset,
                         max(0.0, layout.radius - inset),
                         colors["tile_picked"],
@@ -248,7 +237,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
         anim_flags = _camera_anim_flags(cam) if prefs.settings.show_status_icons else (False, False)
         icon_count = int(anim_flags[0]) + int(anim_flags[1])
         icon_w = icon_count * (icon_size + icon_pad)
-        if icon_count and layout.tw <= icon_w + 19 * layout.scale:
+        if icon_count and tile_w <= icon_w + 19 * layout.scale:
             anim_flags = (False, False)
             icon_w = 0.0
         avail_w = max_t_w - icon_w
@@ -263,7 +252,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
                 right += 1
             text = text[:left] + "..." + text[right:]
 
-        tw, _ = blf.dimensions(font_id, text)
+        text_w, _ = blf.dimensions(font_id, text)
         if selected:
             text_color = colors["border_active"] if is_active_obj else colors["border_selected"]
         elif is_active:
@@ -274,7 +263,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
         _draw_text_with_shadow(
             font_id,
             text,
-            x + (layout.tw - icon_w - tw) / 2,
+            x + (tile_w - icon_w - text_w) / 2,
             y + (layout.th - ref_font_h) / 2 + 1,
             text_color,
             layout.scale,
@@ -282,7 +271,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
             shadow_color=text_shadow_color,
             shadow_offset=text_shadow_offset,
         )
-        icon_x = x + layout.tw - icon_w
+        icon_x = x + tile_w - icon_w
         if anim_flags[0]:
             _draw_icon(
                 "anim_data",
@@ -322,12 +311,7 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
         x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
-        y = (
-            layout.origin_y
-            + layout.grid_offset_y
-            + layout.bar_offset
-            + (layout.visible_rows - 1 - ((i // layout.columns) - layout.start_row)) * layout.row_pitch
-        )
+        y = layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset((i // layout.columns) - layout.start_row)
 
         if y > layout.region.height or y + layout.th < 0:
             continue
@@ -582,10 +566,17 @@ def _truncate_text_end(font_id: int, text: str, max_width: float) -> str:
 
 
 def _collection_runs(layout: GridLayout) -> list[tuple[int, int, str]]:
-    """Return runs of visible tiles sharing a collection within each row."""
+    """Return runs of visible tiles sharing a collection within each row.
+
+    When every camera shares one collection, return a single run spanning
+    all visible tiles so one card is drawn under the bottom row.
+    """
     runs: list[tuple[int, int, str]] = []
     if layout.end_index <= layout.start_index:
         return runs
+    if layout.single_collection:
+        name = _camera_collection_name(layout.cameras[layout.start_index])
+        return [(layout.start_index, layout.end_index - 1, name)] if name else runs
     run_start = layout.start_index
     run_name = _camera_collection_name(layout.cameras[run_start])
     for i in range(layout.start_index + 1, layout.end_index + 1):
@@ -608,7 +599,10 @@ def _first_collection_tag(cam: bpy.types.Object) -> str:
 
 
 def _draw_collection_cards(layout: GridLayout, colors: dict):
-    """Draw a card under each run of same-collection tiles, tinted by the collection color."""
+    """Draw a card under each run of same-collection tiles, tinted by the collection color.
+
+    A single collection spanning all cameras draws one card under the bottom row.
+    """
     bar_h = layout.collection_bar_h
     if bar_h <= 0:
         return
@@ -633,18 +627,19 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
     for first_i, last_i, name in _collection_runs(layout):
         if not name:
             continue
-        columns = layout.columns
-        first_offset = layout.tile_offsets[first_i - layout.start_index]
-        first_x = layout.origin_x + first_offset
-        first_row = (first_i // columns) - layout.start_row
+        if layout.single_collection:
+            first_x = layout.origin_x
+            card_w = layout.grid_width
+        else:
+            first_offset = layout.tile_offsets[first_i - layout.start_index]
+            first_x = layout.origin_x + first_offset
+            card_w = layout.tile_offsets[last_i - layout.start_index] - first_offset + layout.tile_width(last_i)
         tile_y = (
             layout.origin_y
             + layout.grid_offset_y
-            + layout.bar_offset
-            + (layout.visible_rows - 1 - first_row) * layout.row_pitch
+            + layout.tile_bottom_offset((last_i // layout.columns) - layout.start_row)
         )
         card_y = tile_y - layout.collection_card_gap - bar_h
-        card_w = layout.tile_offsets[last_i - layout.start_index] - first_offset + layout.tw
         card_color = neutral_color
         tag = _first_collection_tag(layout.cameras[first_i])
         if tag.startswith("COLOR_"):

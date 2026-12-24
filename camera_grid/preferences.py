@@ -140,7 +140,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     )
     tile_size: IntProperty(
         name="Tile Size",
-        description="Tile width in pixels for colored tile mode",
+        description="Maximum tile width in pixels for label mode; tiles shrink to fit their camera name",
         default=120,
         min=60,
         max=512,
@@ -189,7 +189,8 @@ class CAMGRID_PG_settings(PropertyGroup):
     )
     show_collection_bar: BoolProperty(
         name="Show Collection Bar",
-        description="Show the collection name in a bar under each run of camera tiles sharing a collection",
+        description="Show the collection name in a bar under each run of camera tiles sharing a "
+        "collection, or a single bar when all cameras share one collection",
         default=True,
         update=_update_redraw,
     )
