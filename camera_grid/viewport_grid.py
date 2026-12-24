@@ -399,6 +399,12 @@ class CAMGRID_OT_interactive_grid(Operator):
                 GridState.drag_state = _DragState.IDLE
                 GridState.drag_tile = -1
                 GridState.drag_last_tile = -1
+            if event.type == "MOUSEMOVE" or event.value == "RELEASE":
+                for area_state in GridState.areas.values():
+                    if area_state.plus_button_pressed or area_state.list_button_pressed:
+                        area_state.plus_button_pressed = False
+                        area_state.list_button_pressed = False
+                        redraw_ui("VIEW_3D", area_pointer=area_state.target_area_pointer)
             return {"PASS_THROUGH"}
 
         state = GridState.areas[area.as_pointer()]
@@ -503,6 +509,14 @@ class CAMGRID_OT_interactive_grid(Operator):
                 state.list_button_hovered = list_hovered
                 needs_redraw = True
 
+            # A press stays visual only while the cursor remains over its button.
+            if state.plus_button_pressed and not plus_hovered:
+                state.plus_button_pressed = False
+                needs_redraw = True
+            if state.list_button_pressed and not list_hovered:
+                state.list_button_pressed = False
+                needs_redraw = True
+
             if needs_redraw:
                 redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
         elif (
@@ -511,11 +525,15 @@ class CAMGRID_OT_interactive_grid(Operator):
             or state.scrollbar_hovered
             or state.plus_button_hovered
             or state.list_button_hovered
+            or state.plus_button_pressed
+            or state.list_button_pressed
         ):
             state.mouse_in_grid = False
             state.hovered_tile = None
             state.plus_button_hovered = False
             state.list_button_hovered = False
+            state.plus_button_pressed = False
+            state.list_button_pressed = False
             if GridState.drag_state != _DragState.SCROLLBAR_DRAGGING:
                 state.scrollbar_hovered = False
             redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
