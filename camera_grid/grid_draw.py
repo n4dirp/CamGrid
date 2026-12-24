@@ -301,7 +301,7 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
     line_width = 0.5 * layout.scale
     radius = 0
     ellipsis_width = blf.dimensions(font_id, "...")[0]
-    badge_pad = 4 * layout.scale
+    badge_pad = 3 * layout.scale
     max_t_w = layout.tw - badge_pad * 2
     badge_font_size = max(6, int(FONT_SIZE * layout.scale))
     shadow_offset = SHADOW_OFFSET * layout.scale

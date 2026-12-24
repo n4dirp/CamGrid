@@ -141,7 +141,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     tile_size: IntProperty(
         name="Tile Size",
         description="Maximum tile width in pixels for label mode; tiles shrink to fit their camera name",
-        default=120,
+        default=200,
         min=60,
         max=512,
         soft_max=256,

@@ -56,7 +56,7 @@ PLUS_BUTTON_SIZE = 20
 ADD_BUTTON_LABEL = "Add Camera"
 LABEL_PADDING = 6
 LABEL_ICON_GAP = 5
-LABEL_TEXT_PADDING = 8
+LABEL_TEXT_PADDING = 12
 
 
 # ------------------------------------------------------------------------
