@@ -825,33 +825,44 @@ class CAMGRID_OT_rename_camera(Operator):
     bl_idname = "camgrid.rename_camera"
     bl_label = "Rename Camera"
     bl_description = "Rename the camera"
-    bl_options = {"REGISTER", "UNDO"}
+    # UNDO only, without REGISTER: the rename stays undoable, but Blender does
+    # not register the operator, so no "Adjust Last Operation" panel appears
+    # after the dialog confirms.
+    bl_options = {"UNDO"}
 
-    new_name: StringProperty(name="Name", default="")
+    new_name: StringProperty(name="Object Name", default="")
+    new_data_name: StringProperty(name="Data Name", default="")
 
     def invoke(self, context: Context, _event: Event):
-        """Pre-fill the dialog with the camera's name and open it."""
+        """Pre-fill the dialog with the camera's object and data names and open it."""
         cam = _rename_camera_target
         if cam is None:
             return {"CANCELLED"}
         self.new_name = cam.name
+        self.new_data_name = cam.data.name if cam.data else ""
         return context.window_manager.invoke_props_dialog(self)
 
     def draw(self, context: Context) -> None:
-        """Draw the name field; the dialog's OK button runs execute."""
-        self.layout.prop(self, "new_name", text="Name")
+        """Draw the object and data name fields; the dialog's OK button runs execute."""
+        col = self.layout.column()
+        col.use_property_split = True
+        col.use_property_decorate = False
+        col.prop(self, "new_name", text="Object Name")
+        col.prop(self, "new_data_name", text="Data Name")
 
     def execute(self, context: Context):
-        """Store the entered text as the camera's name."""
+        """Store the entered text as the camera's object and data names."""
         global _rename_camera_target
         cam = _rename_camera_target
         _rename_camera_target = None
-        if cam is None:
+        if cam is None or cam.data is None:
             return {"CANCELLED"}
         name = self.new_name.strip()
-        if not name:
+        data_name = self.new_data_name.strip()
+        if not name or not data_name:
             return {"CANCELLED"}
         cam.name = name
+        cam.data.name = data_name
         redraw_ui("VIEW_3D")
         return {"FINISHED"}
 
