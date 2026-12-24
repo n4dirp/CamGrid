@@ -469,6 +469,17 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
             )
 
 
+def _draw_button_chrome(
+    x: float, y: float, w: float, h: float, radius: float, fill, scale: float, alpha: float, border_color
+) -> None:
+    """Draw a grid button's shadow, fill inset inside its outline border, and border."""
+    line_width = 0.5 * scale
+    inset = line_width
+    _draw_filled_rounded_rect(x, y - SHADOW_OFFSET * scale, w, h, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), alpha))
+    _draw_filled_rounded_rect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, max(0.0, radius - inset), fill)
+    _draw_rounded_rect_border(x, y, w, h, radius, border_color, line_width)
+
+
 def _draw_plus_button(layout: GridLayout, colors: dict):
     """Draw the plus button for adding a new camera from the current view."""
     rect = _get_plus_button_rect(layout)
@@ -477,7 +488,6 @@ def _draw_plus_button(layout: GridLayout, colors: dict):
 
     x, y, w, h = rect
     radius = layout.radius
-    shadow_offset = SHADOW_OFFSET * layout.scale
 
     # Node-marks style interaction: brighten the fill while hovered.
     base = colors["tile_default"]
@@ -491,10 +501,7 @@ def _draw_plus_button(layout: GridLayout, colors: dict):
         else:
             fill = base
 
-    # Chrome: shadow, fill, border
-    _draw_filled_rounded_rect(x, y - shadow_offset, w, h, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha))
-    _draw_filled_rounded_rect(x, y, w, h, radius, fill)
-    _draw_rounded_rect_border(x, y, w, h, radius, colors["tile_border"], 0.5 * layout.scale)
+    _draw_button_chrome(x, y, w, h, radius, fill, layout.scale, layout.master_alpha, colors["tile_border"])
 
     icon_size = round(ICON_SIZE * layout.scale)
     if layout.total_cameras < 1:
@@ -533,7 +540,6 @@ def _draw_list_button(layout: GridLayout, colors: dict):
 
     x, y, w, h = rect
     radius = layout.radius
-    shadow_offset = SHADOW_OFFSET * layout.scale
 
     # Node-marks style interaction: brighten the fill while hovered.
     base = colors["tile_default"]
@@ -547,9 +553,7 @@ def _draw_list_button(layout: GridLayout, colors: dict):
         else:
             fill = base
 
-    _draw_filled_rounded_rect(x, y - shadow_offset, w, h, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha))
-    _draw_filled_rounded_rect(x, y, w, h, radius, fill)
-    _draw_rounded_rect_border(x, y, w, h, radius, colors["tile_border"], 0.5 * layout.scale)
+    _draw_button_chrome(x, y, w, h, radius, fill, layout.scale, layout.master_alpha, colors["tile_border"])
 
     # Draw the canvas at the standard icon size, like the add icon: the
     # chevron fills only half the canvas width, so it renders at the same

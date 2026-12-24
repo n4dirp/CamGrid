@@ -102,10 +102,6 @@ def draw_footer_info_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_footer_info", default_closed=False)
     header.label(text="Text")
     if body:
-        col = body.column()
-        col.label(text="Position")
-        col.row().prop(prefs.settings, "footer_position", expand=True)
-
         grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
         grid.prop(prefs.settings, "show_camera_lens", text="Lens")
@@ -114,6 +110,10 @@ def draw_footer_info_section(layout, prefs):
         grid.prop(prefs.settings, "show_camera_clip", text="Clip")
         grid.prop(prefs.settings, "show_camera_collection", text="Collection")
         grid.prop(prefs.settings, "show_camera_count", text="Count")
+
+        col = body.column()
+        col.label(text="Position")
+        col.row().prop(prefs.settings, "footer_position", expand=True)
 
 
 def draw_interaction_section(layout, prefs):
