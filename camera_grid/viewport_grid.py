@@ -19,11 +19,14 @@ from .grid_layout import (
     _get_scrollbar_layout,
     _get_tile_at_mouse,
     _is_mouse_in_grid,
+    _is_mouse_in_list_button,
     _is_mouse_in_plus_button,
 )
 from .grid_preview import ThumbnailManager, _depsgraph_update_post_handler, refresh_thumbnail_cache
 from .grid_state import AreaGridState, GridState, _DragState, _ensure_area_states
 from .helpers import _get_header_heights, _get_left_right_overlap, _get_ui_scale, redraw_ui
+from .menus import _apply_switch_action, _open_camera_list_menu, _set_active_camera
+from .menus import classes as menu_classes
 
 logger = logging.getLogger(__package__)
 
@@ -106,52 +109,6 @@ class _DoubleClickTracker:
 # ------------------------------------------------------------------------
 #    Interaction Helpers
 # ------------------------------------------------------------------------
-
-
-def _switch_to_camera_view(context: Context, area=None):
-    area = area or getattr(context, "area", None)
-    if area and area.type == "VIEW_3D":
-        space = area.spaces.active
-        if space and space.type == "VIEW_3D":
-            space.region_3d.view_perspective = "CAMERA"
-
-
-def _set_active_camera(context, cam, area=None) -> None:
-    """Set the scene camera and keep a local-view camera view in sync."""
-    if context.scene.camera != cam:
-        context.scene.camera = cam
-
-    if area is None or area.type != "VIEW_3D":
-        return
-    space = area.spaces.active
-    if space is None or space.type != "VIEW_3D" or space.use_local_camera:
-        return
-
-    local_view = space.local_view
-    if local_view is None:
-        return
-
-    # Blender skips the scene-camera sync while local view is active.
-    if space.camera != cam:
-        space.camera = cam
-    if local_view.camera != cam:
-        local_view.camera = cam
-
-
-def _apply_switch_action(context, area=None, region=None):
-    prefs = context.preferences.addons.get(__package__).preferences
-    match prefs.settings.switch_action:
-        case "CAMERA_VIEW":
-            _switch_to_camera_view(context, area)
-        case "FRAME":
-            try:
-                if area and region:
-                    with context.temp_override(window=context.window, area=area, region=region):
-                        bpy.ops.camgrid.frame_camera("INVOKE_DEFAULT")
-                else:
-                    bpy.ops.camgrid.frame_camera("INVOKE_DEFAULT")
-            except Exception:
-                pass
 
 
 # Camera targeted by the pending rename dialog, set by the double-click gesture.
@@ -521,8 +478,9 @@ class CAMGRID_OT_interactive_grid(Operator):
             if sb_hovered:
                 hovered = None
 
-            # Track plus button hover state
+            # Track button hover state
             plus_hovered = _is_mouse_in_plus_button(layout, mx, my)
+            list_hovered = _is_mouse_in_list_button(layout, mx, my)
 
             needs_redraw = False
             if in_grid != state.mouse_in_grid:
@@ -541,6 +499,10 @@ class CAMGRID_OT_interactive_grid(Operator):
                 state.plus_button_hovered = plus_hovered
                 needs_redraw = True
 
+            if list_hovered != state.list_button_hovered:
+                state.list_button_hovered = list_hovered
+                needs_redraw = True
+
             if needs_redraw:
                 redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
         elif (
@@ -548,10 +510,12 @@ class CAMGRID_OT_interactive_grid(Operator):
             or state.hovered_tile is not None
             or state.scrollbar_hovered
             or state.plus_button_hovered
+            or state.list_button_hovered
         ):
             state.mouse_in_grid = False
             state.hovered_tile = None
             state.plus_button_hovered = False
+            state.list_button_hovered = False
             if GridState.drag_state != _DragState.SCROLLBAR_DRAGGING:
                 state.scrollbar_hovered = False
             redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
@@ -665,7 +629,12 @@ class CAMGRID_OT_interactive_grid(Operator):
 
             return {"RUNNING_MODAL"}
 
-        # Check plus button press: mark pressed; the action runs on release.
+        # Check button presses: mark pressed; the actions run on release.
+        if _is_mouse_in_list_button(layout, mx, my):
+            state.list_button_pressed = True
+            redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
+            return {"RUNNING_MODAL"}
+
         if _is_mouse_in_plus_button(layout, mx, my):
             state.plus_button_pressed = True
             redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
@@ -678,6 +647,15 @@ class CAMGRID_OT_interactive_grid(Operator):
     def _handle_mouse_release(
         self, context: Context, event: Event, event_type: str, state: AreaGridState, area, region, mx: float, my: float
     ):
+        # Execute the list button action on release while still over the button.
+        if state.list_button_pressed:
+            state.list_button_pressed = False
+            layout = _compute_grid_layout(context, area=area, region=region)
+            if layout and _is_mouse_in_list_button(layout, mx, my):
+                _open_camera_list_menu(context, area, region)
+            redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
+            return {"RUNNING_MODAL"}
+
         # Execute the plus button action on release while still over the button.
         if state.plus_button_pressed:
             state.plus_button_pressed = False
@@ -999,6 +977,7 @@ classes = (
     CAMGRID_OT_rename_camera,
     CAMGRID_OT_frame_camera,
     CAMGRID_OT_restore_grid_keymap,
+    *menu_classes,
 )
 
 

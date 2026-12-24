@@ -29,6 +29,8 @@ class AreaGridState:
     scrollbar_hovered: bool = False
     plus_button_hovered: bool = False
     plus_button_pressed: bool = False
+    list_button_hovered: bool = False
+    list_button_pressed: bool = False
     enabled: bool = True
 
 

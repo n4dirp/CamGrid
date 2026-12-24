@@ -33,6 +33,7 @@ from .grid_layout import (
     GridLayout,
     _camera_collection_name,
     _compute_grid_layout,
+    _get_list_button_rect,
     _get_plus_button_rect,
     _get_scrollbar_layout,
     _has_info_content,
@@ -49,13 +50,15 @@ from .icons import _draw_icon
 
 
 def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
-    """Return the panel's (left, right) edges, wrapping the plus button."""
+    """Return the panel's (left, right) edges, wrapping the button row."""
     bg_margin = PANEL_PADDING * layout.scale
     g_left = layout.origin_x - bg_margin
     g_right = layout.origin_x + layout.grid_width + bg_margin
-    if plus := _get_plus_button_rect(layout):
-        bx, _, bw, _ = plus
-        g_right = max(g_right, bx + bw + bg_margin)
+    for rect in (_get_list_button_rect(layout), _get_plus_button_rect(layout)):
+        if rect:
+            bx, _, bw, _ = rect
+            g_left = min(g_left, bx - bg_margin)
+            g_right = max(g_right, bx + bw + bg_margin)
     return g_left, g_right
 
 
@@ -70,10 +73,11 @@ def _draw_background_panel(layout: GridLayout, colors: dict):
         + bg_margin
     )
 
-    # Wrap the plus button inside the panel so it reads as part of the layout.
-    if plus := _get_plus_button_rect(layout):
-        _, by, _, bh = plus
-        g_top = max(g_top, by + bh + bg_margin)
+    # Wrap the button row inside the panel so it reads as part of the layout.
+    for rect in (_get_list_button_rect(layout), _get_plus_button_rect(layout)):
+        if rect:
+            _, by, _, bh = rect
+            g_top = max(g_top, by + bh + bg_margin)
 
     radius = layout.panel_radius * 1
     shadow_offset = SHADOW_OFFSET * layout.scale
@@ -509,6 +513,46 @@ def _draw_plus_button(layout: GridLayout, colors: dict):
         )
 
 
+def _draw_list_button(layout: GridLayout, colors: dict):
+    """Draw the camera list button that opens the camera menu."""
+    rect = _get_list_button_rect(layout)
+    if rect is None:
+        return
+
+    x, y, w, h = rect
+    radius = layout.radius
+    shadow_offset = SHADOW_OFFSET * layout.scale
+
+    # Node-marks style interaction: brighten the fill while hovered.
+    base = colors["tile_default"]
+    if layout.list_button_pressed:
+        fill = colors["tile_picked"]
+        icon_color = colors["tile_text"]
+    else:
+        icon_color = colors["tile_text_inactive"]
+        if layout.list_button_hovered:
+            fill = (base[0] * 1.15, base[1] * 1.15, base[2] * 1.15, base[3])
+        else:
+            fill = base
+
+    _draw_filled_rounded_rect(x, y - shadow_offset, w, h, radius, _alpha_mul((0.0, 0.0, 0.0, 0.4), layout.master_alpha))
+    _draw_filled_rounded_rect(x, y, w, h, radius, fill)
+    _draw_rounded_rect_border(x, y, w, h, radius, colors["tile_border"], 0.5 * layout.scale)
+
+    # Draw the canvas at the standard icon size, like the add icon: the
+    # chevron fills only half the canvas width, so it renders at the same
+    # scale as the other overlay icons.
+    icon_size = round(ICON_SIZE * layout.scale)
+    _draw_icon(
+        "downarrow",
+        x + (w - icon_size) / 2,
+        y + (h - icon_size) / 2,
+        icon_size,
+        layout.master_alpha,
+        color=icon_color,
+    )
+
+
 def _truncate_text_end(font_id: int, text: str, max_width: float) -> str:
     """Return *text* shortened with an end ellipsis to fit *max_width*."""
     if blf.dimensions(font_id, text)[0] <= max_width:
@@ -833,6 +877,7 @@ def _draw_grid():
     _draw_background_panel(layout, colors)
     _draw_camera_tiles(layout, colors, prefs, active_scene)
     _draw_scrollbar(layout, colors)
+    _draw_list_button(layout, colors)
     _draw_plus_button(layout, colors)
     if _has_info_content(prefs):
         _draw_footer_info(layout, colors)

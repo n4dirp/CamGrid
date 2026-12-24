@@ -79,7 +79,10 @@ def draw_display_options_section(layout, prefs):
         if prefs.settings.display_mode != "DOTS":
             body.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
 
-        body.prop(prefs.settings, "show_add_button", text="Add Camera Button")
+        col = body.column(heading="Buttons", align=True)
+        col.prop(prefs.settings, "show_list_button", text="Camera List")
+        col.prop(prefs.settings, "show_add_button", text="Add Camera")
+
         body.prop(prefs.settings, "master_alpha", text="Opacity")
 
 
