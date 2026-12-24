@@ -525,19 +525,19 @@ def _draw_list_button(layout: GridLayout, colors: dict):
     x, y, w, h = rect
     radius = layout.radius
 
-    # Node-marks style interaction: brighten the fill while hovered.
-    base = colors["tile_default"]
+    # Menu palette, like NodeMap's menu buttons: brighten the fill while hovered.
+    base = colors["menu_default"]
     if layout.list_button_pressed:
-        fill = colors["tile_picked"]
-        icon_color = colors["tile_text"]
+        fill = colors["menu_picked"]
+        icon_color = colors["menu_text_selected"]
     else:
-        icon_color = colors["tile_text_inactive"]
+        icon_color = colors["menu_text"]
         if layout.list_button_hovered:
             fill = (base[0] * 1.15, base[1] * 1.15, base[2] * 1.15, base[3])
         else:
             fill = base
 
-    _draw_button_chrome(x, y, w, h, radius, fill, layout.scale, layout.master_alpha, colors["tile_border"])
+    _draw_button_chrome(x, y, w, h, radius, fill, layout.scale, layout.master_alpha, colors["menu_border"])
 
     # Draw the canvas at the standard icon size, like the add icon: the
     # chevron fills only half the canvas width, so it renders at the same

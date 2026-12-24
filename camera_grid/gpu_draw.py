@@ -260,6 +260,13 @@ def _get_theme_colors():
         "info_text": _theme_rgba("view_3d.space.text_hi", (1.0, 1.0, 1.0, 1.0)),
         "tile_text": _theme_rgba("user_interface.wcol_regular.text_sel", (1.0, 1.0, 1.0, 1.0)),
         "tile_text_inactive": _theme_rgba("user_interface.wcol_regular.text", (1.0, 1.0, 1.0, 1.0)),
+        # Menu: the camera list button opens a menu, so it paints with Blender's
+        # menu palette rather than the regular tile palette.
+        "menu_default": _theme_rgba("user_interface.wcol_menu.inner", (0.275, 0.275, 0.549, 1.0)),
+        "menu_picked": _theme_rgba("user_interface.wcol_menu.inner_sel", (0.28, 0.45, 0.7, 0.7)),
+        "menu_border": _theme_rgba("user_interface.wcol_menu.outline", (0.239, 0.239, 0.239, 1.0)),
+        "menu_text": _theme_rgba("user_interface.wcol_menu.text", (0.902, 0.902, 0.902, 1.0)),
+        "menu_text_selected": _theme_rgba("user_interface.wcol_menu.text_sel", (1.0, 1.0, 1.0, 1.0)),
     }
 
 
