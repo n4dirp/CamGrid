@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Added a Position option for the info text so it can be shown above the panel instead of below it
 - Added a Camera Buttons option to show or hide the camera buttons used to switch cameras, keeping the info text visible when all buttons are hidden
 - Added a camera list button to the grid overlay that opens a menu to switch directly to any camera
 - Added a Collection Bar option that labels each run of camera tiles sharing a collection with the collection name

@@ -102,6 +102,10 @@ def draw_footer_info_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_footer_info", default_closed=False)
     header.label(text="Text")
     if body:
+        col = body.column()
+        col.label(text="Position")
+        col.row().prop(prefs.settings, "footer_position", expand=True)
+
         grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
         grid.prop(prefs.settings, "show_camera_lens", text="Lens")
@@ -139,7 +143,7 @@ def draw_frame_camera_section(layout, prefs):
         col.label(text="Reserve Space")
         grid = col.grid_flow(row_major=False, columns=2, align=True)
         grid.prop(prefs.settings, "use_frame_header_margin", text="Header")
-        grid.prop(prefs.settings, "use_frame_grid_padding", text="Grid")
+        grid.prop(prefs.settings, "use_frame_grid_padding", text="Panel Overlay")
         grid.prop(prefs.settings, "use_frame_toolbar_margin", text="Toolbar")
         grid.prop(prefs.settings, "use_frame_sidebar_margin", text="Sidebar")
 

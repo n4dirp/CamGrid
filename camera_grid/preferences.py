@@ -325,6 +325,16 @@ class CAMGRID_PG_settings(PropertyGroup):
         description="Show the camera count in the info text",
         default=False,
     )
+    footer_position: EnumProperty(
+        name="Text Position",
+        description="Whether the info text appears above or below the camera grid panel",
+        items=[
+            ("BOTTOM", "Bottom", "Show the info text below the panel"),
+            ("TOP", "Top", "Show the info text above the panel"),
+        ],
+        default="BOTTOM",
+        update=_update_redraw,
+    )
     switch_action: EnumProperty(
         name="On Switch",
         description="Action to perform when selecting a camera from the grid",

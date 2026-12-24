@@ -25,6 +25,7 @@ from .grid_layout import (
     FONT_SIZE,
     HORIZONTAL_PADDING,
     ICON_SIZE,
+    INFO_TEXT_TOP_GAP,
     LABEL_ICON_GAP,
     PANEL_PADDING,
     SCROLLBAR_WIDTH,
@@ -62,24 +63,29 @@ def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
     return g_left, g_right
 
 
-def _draw_background_panel(layout: GridLayout, colors: dict):
-    if not layout.show_camera_buttons and not (_get_list_button_rect(layout) or _get_plus_button_rect(layout)):
-        return
+def _panel_top_y(layout: GridLayout) -> float:
+    """Return the panel's top edge, wrapping the button row."""
     bg_margin = PANEL_PADDING * layout.scale
-    g_left, g_right = _panel_horizontal_bounds(layout)
-    g_bottom = layout.origin_y - bg_margin
     g_top = (
         layout.origin_y
         + layout.grid_offset_y
         + max(0.0, layout.visible_rows * layout.row_pitch - layout.row_gap)
         + bg_margin
     )
-
-    # Wrap the button row inside the panel so it reads as part of the layout.
     for rect in (_get_list_button_rect(layout), _get_plus_button_rect(layout)):
         if rect:
             _, by, _, bh = rect
             g_top = max(g_top, by + bh + bg_margin)
+    return g_top
+
+
+def _draw_background_panel(layout: GridLayout, colors: dict):
+    if not layout.show_camera_buttons and not (_get_list_button_rect(layout) or _get_plus_button_rect(layout)):
+        return
+    bg_margin = PANEL_PADDING * layout.scale
+    g_left, g_right = _panel_horizontal_bounds(layout)
+    g_bottom = layout.origin_y - bg_margin
+    g_top = _panel_top_y(layout)
 
     radius = layout.panel_radius * 1
     shadow_offset = SHADOW_OFFSET * layout.scale
@@ -843,7 +849,10 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
             layout.region.width - layout.right_overlap,
         )
 
-    iy = layout.origin_y - layout.info_offset_y
+    if layout.footer_on_top:
+        iy = _panel_top_y(layout) + INFO_TEXT_TOP_GAP * layout.scale
+    else:
+        iy = layout.origin_y - layout.info_offset_y
 
     _draw_text_with_outline(font_id, info_text, ix, iy, colors["info_text"], base_color=colors["info_text"])
 

@@ -29,7 +29,7 @@ GROUP_TILE_GAP = 2
 ROW_GAP = 5
 PLUS_BUTTON_GAP = 4
 PANEL_PADDING = 5
-BOTTOM_MARGIN = 32
+BOTTOM_MARGIN = 31
 HORIZONTAL_PADDING = 30
 SHADOW_OFFSET = 1
 
@@ -47,6 +47,7 @@ COLLECTION_ICON_GAP = 3
 FONT_ID = 0
 BADGE_FONT_ID = 0
 INFO_TEXT_OFFSET_Y = 23
+INFO_TEXT_TOP_GAP = 10
 ICON_SIZE = 16
 
 PLUS_BUTTON_SIZE = 20
@@ -88,6 +89,7 @@ class GridLayout:
     total_rows: int
     font_size: int
     info_offset_y: float
+    footer_on_top: bool
     grid_offset_y: float
     grid_width: float
     grid_alignment: str
@@ -373,9 +375,12 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     panel_roundness = _theme("user_interface.panel_roundness", 0)
     tile_radius = widget_roundness * 10.0 * scale
     panel_radius_val = panel_roundness * 10.0 * scale
+    has_info = _has_info_content(prefs)
+    footer_on_top = has_info and prefs.settings.footer_position == "TOP"
     bottom_margin = BOTTOM_MARGIN * scale + shelf_height + bottom_header_height
-    if not _has_info_content(prefs):
+    if not has_info or footer_on_top:
         bottom_margin -= (INFO_TEXT_OFFSET_Y - 3) * scale
+    info_reserve = (INFO_TEXT_OFFSET_Y - 3) * scale if footer_on_top else 0.0
 
     button_count = int(prefs.settings.show_list_button) + int(prefs.settings.show_add_button)
     show_camera_buttons = prefs.settings.show_camera_buttons
@@ -396,12 +401,12 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         content_width = 0.0
     tile_height = row_pitch - row_gap if camera_buttons_visible else 0.0
     button_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
-    min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + max(tile_height, button_height)
+    min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + max(tile_height, button_height) + info_reserve
     min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + content_width
     if region.height < min_region_height or region.width < min_region_width:
         return None
 
-    max_avail_height = float(region.height) - GRID_TOP_SAFE_ZONE - bottom_margin
+    max_avail_height = float(region.height) - GRID_TOP_SAFE_ZONE - bottom_margin - info_reserve
     max_fit_rows = max(1, int((max_avail_height + row_gap) / row_pitch))
     effective_max_rows = min(effective_max_rows, max_fit_rows)
 
@@ -530,6 +535,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         total_rows=total_rows,
         font_size=max(8, int(FONT_SIZE * scale)),
         info_offset_y=INFO_TEXT_OFFSET_Y * scale,
+        footer_on_top=footer_on_top,
         grid_offset_y=grid_offset_y,
         grid_width=grid_width,
         grid_alignment=prefs.settings.alignment,
