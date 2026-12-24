@@ -34,12 +34,21 @@ def draw_layout_section(layout, prefs):
         col = body.column()
         col.label(text="Alignment")
         col.row().prop(prefs.settings, "alignment", expand=True)
-        col = body.column()
-        col.label(text="Display Mode")
-        col.prop(prefs.settings, "display_mode", text="Mode", expand=True)
 
-        body.separator(factor=0.5)
-        draw_display_options_section(body, prefs)
+        col = body.column(heading="Buttons", align=True)
+        col.prop(prefs.settings, "show_camera_buttons", text="Camera Buttons")
+        col.prop(prefs.settings, "show_list_button", text="Camera List")
+        col.prop(prefs.settings, "show_add_button", text="Add Camera")
+
+        body.prop(prefs.settings, "master_alpha", text="Opacity")
+
+        if prefs.settings.show_camera_buttons:
+            col = body.column()
+            col.label(text="Display Mode")
+            col.prop(prefs.settings, "display_mode", text="Mode", expand=True)
+
+            # body.separator(factor=0.5)
+            draw_display_options_section(body, prefs)
         draw_footer_info_section(body, prefs)
 
 
@@ -79,13 +88,6 @@ def draw_display_options_section(layout, prefs):
 
         if prefs.settings.display_mode != "DOTS":
             body.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
-
-        col = body.column(heading="Buttons", align=True)
-        col.prop(prefs.settings, "show_camera_buttons", text="Camera Buttons")
-        col.prop(prefs.settings, "show_list_button", text="Camera List")
-        col.prop(prefs.settings, "show_add_button", text="Add Camera")
-
-        body.prop(prefs.settings, "master_alpha", text="Opacity")
 
 
 def draw_footer_info_section(layout, prefs):

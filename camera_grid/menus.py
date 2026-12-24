@@ -123,7 +123,7 @@ class CAMGRID_OT_switch_camera_by_name(Operator):
 class CAMGRID_MT_camera_list(Menu):
     """List the grid's cameras; picking one switches to it."""
 
-    bl_label = "Cameras"
+    bl_label = "Active Camera"
 
     def draw(self, context: Context) -> None:
         layout = self.layout

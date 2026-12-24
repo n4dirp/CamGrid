@@ -377,9 +377,26 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     if not _has_info_content(prefs):
         bottom_margin -= (INFO_TEXT_OFFSET_Y - 3) * scale
 
-    min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + row_pitch - row_gap
-    # An empty grid only needs room for the add button, not a full tile.
-    content_width = tw if total_cameras >= 1 else PLUS_BUTTON_SIZE * scale
+    button_count = int(prefs.settings.show_list_button) + int(prefs.settings.show_add_button)
+    show_camera_buttons = prefs.settings.show_camera_buttons
+    camera_buttons_visible = show_camera_buttons and total_cameras >= 1
+
+    # Size the fit check against what is actually drawn: a tile row when the
+    # camera buttons are shown, otherwise the action button row.
+    if camera_buttons_visible:
+        content_width = tw
+    elif button_count:
+        if total_cameras < 1 and prefs.settings.show_add_button:
+            content_width = _plus_button_width(scale, total_cameras, max(8, int(FONT_SIZE * scale)))
+            if prefs.settings.show_list_button:
+                content_width += (PLUS_BUTTON_GAP + PLUS_BUTTON_SIZE) * scale
+        else:
+            content_width = (button_count * PLUS_BUTTON_SIZE + (button_count - 1) * PLUS_BUTTON_GAP) * scale
+    else:
+        content_width = 0.0
+    tile_height = row_pitch - row_gap if camera_buttons_visible else 0.0
+    button_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
+    min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + max(tile_height, button_height)
     min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + content_width
     if region.height < min_region_height or region.width < min_region_width:
         return None
@@ -399,8 +416,6 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     # reducing the column count only when it cannot fit even shifted.
     max_available_width = max(0.0, right_bound - left_bound)
 
-    button_count = int(prefs.settings.show_list_button) + int(prefs.settings.show_add_button)
-    show_camera_buttons = prefs.settings.show_camera_buttons
     if button_count:
         # Reserve room for the buttons on the right of the grid, past the
         # scrollbar hit zone when one is shown, so they always fit instead of
