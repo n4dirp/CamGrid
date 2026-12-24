@@ -48,6 +48,7 @@ def draw_display_options_section(layout, prefs):
     header.label(text="Options")
     if body:
         sub = body.column(align=True)
+        sub.active = prefs.settings.show_camera_buttons
         if prefs.settings.display_mode == "THUMBNAILS":
             sub.prop(prefs.settings, "preview_size", text="Size")
             sub.prop(prefs.settings, "preview_max_rows", text="Max Rows")
@@ -80,6 +81,7 @@ def draw_display_options_section(layout, prefs):
             body.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
 
         col = body.column(heading="Buttons", align=True)
+        col.prop(prefs.settings, "show_camera_buttons", text="Camera Buttons")
         col.prop(prefs.settings, "show_list_button", text="Camera List")
         col.prop(prefs.settings, "show_add_button", text="Add Camera")
 

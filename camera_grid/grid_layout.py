@@ -102,6 +102,7 @@ class GridLayout:
     plus_button_pressed: bool
     list_button_hovered: bool
     list_button_pressed: bool
+    show_camera_buttons: bool
     show_list_button: bool
     show_add_button: bool
     master_alpha: float
@@ -399,6 +400,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     max_available_width = max(0.0, right_bound - left_bound)
 
     button_count = int(prefs.settings.show_list_button) + int(prefs.settings.show_add_button)
+    show_camera_buttons = prefs.settings.show_camera_buttons
     if button_count:
         # Reserve room for the buttons on the right of the grid, past the
         # scrollbar hit zone when one is shown, so they always fit instead of
@@ -448,8 +450,13 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         grid_width = max(0.0, actual_columns * (tw + gap) - gap)
 
     visible_rows = min(effective_max_rows, total_rows - start_row)
+    if not show_camera_buttons:
+        start_index = end_index = 0
+        visible_rows = 0
+        grid_width = 0.0
+        tile_offsets = []
     grid_height = max(0.0, visible_rows * row_pitch - row_gap)
-    plus_height = PLUS_BUTTON_SIZE * scale if prefs.settings.show_add_button else 0.0
+    plus_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
     # Center the camera buttons in the content box so the add button, which
     # can be taller than a short grid, shares the same vertical center.
     grid_offset_y = (max(grid_height, plus_height) - grid_height) / 2.0
@@ -467,6 +474,8 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
             )
             if prefs.settings.show_list_button and prefs.settings.show_add_button:
                 button_extent += (PLUS_BUTTON_GAP + PLUS_BUTTON_SIZE) * scale
+        elif not show_camera_buttons:
+            button_extent = (button_count * PLUS_BUTTON_SIZE + (button_count - 1) * PLUS_BUTTON_GAP) * scale
         else:
             button_extent = button_count * (PLUS_BUTTON_GAP + PLUS_BUTTON_SIZE) * scale
             if total_rows > effective_max_rows:
@@ -520,6 +529,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         plus_button_pressed=state.plus_button_pressed,
         list_button_hovered=state.list_button_hovered,
         list_button_pressed=state.list_button_pressed,
+        show_camera_buttons=show_camera_buttons,
         show_list_button=prefs.settings.show_list_button,
         show_add_button=prefs.settings.show_add_button,
         master_alpha=prefs.settings.master_alpha,
@@ -532,7 +542,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
 
 
 def _get_scrollbar_layout(layout: GridLayout) -> ScrollbarLayout | None:
-    if layout.total_rows <= layout.effective_max_rows:
+    if not layout.show_camera_buttons or layout.total_rows <= layout.effective_max_rows:
         return None
 
     sb_w = SCROLLBAR_WIDTH * layout.scale
@@ -629,7 +639,7 @@ def _get_button_row_rects(
 
     if sb := _get_scrollbar_layout(layout):
         base_x = sb.hit_right + gap
-    elif layout.total_cameras < 1:
+    elif layout.total_cameras < 1 or not layout.show_camera_buttons:
         base_x = layout.origin_x
     else:
         base_x = layout.origin_x + layout.grid_width + gap

@@ -193,6 +193,12 @@ class CAMGRID_PG_settings(PropertyGroup):
         default=True,
         update=_update_redraw,
     )
+    show_camera_buttons: BoolProperty(
+        name="Camera Buttons",
+        description="Show the camera buttons used to switch cameras in the grid overlay",
+        default=True,
+        update=_update_redraw,
+    )
     show_add_button: BoolProperty(
         name="Add Button",
         description="Show the add-camera button in the grid overlay",

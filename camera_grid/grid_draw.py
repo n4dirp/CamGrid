@@ -63,6 +63,8 @@ def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
 
 
 def _draw_background_panel(layout: GridLayout, colors: dict):
+    if not layout.show_camera_buttons and not (_get_list_button_rect(layout) or _get_plus_button_rect(layout)):
+        return
     bg_margin = PANEL_PADDING * layout.scale
     g_left, g_right = _panel_horizontal_bounds(layout)
     g_bottom = layout.origin_y - bg_margin
@@ -675,6 +677,8 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
 
 def _draw_camera_tiles(layout: GridLayout, colors: dict, prefs, active_scene):
     """Dispatch to the appropriate display-type draw function."""
+    if not layout.show_camera_buttons:
+        return
     display_mode = prefs.settings.display_mode
     if display_mode == "THUMBNAILS":
         _draw_thumbnail_tiles(layout, colors, prefs, active_scene)
@@ -810,7 +814,7 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
     if prefs.settings.show_camera_count:
         n = len(layout.cameras)
         count_str = f"Cameras: {n}"
-        if layout.total_rows > layout.effective_max_rows:
+        if layout.show_camera_buttons and layout.total_rows > layout.effective_max_rows:
             count_str = f"Cameras: {n} ({layout.start_index + 1}/{layout.end_index})"
         parts.append(count_str)
 
