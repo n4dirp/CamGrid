@@ -52,7 +52,7 @@ from .icons import _draw_icon
 
 
 def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
-    """Return the panel's (left, right) edges, wrapping the button row."""
+    """Return the panel's (left, right) edges, wrapping the buttons."""
     bg_margin = PANEL_PADDING * layout.scale
     g_left = layout.origin_x - bg_margin
     g_right = layout.origin_x + layout.grid_width + bg_margin
@@ -65,7 +65,7 @@ def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
 
 
 def _panel_top_y(layout: GridLayout) -> float:
-    """Return the panel's top edge, wrapping the button row."""
+    """Return the panel's top edge, wrapping the buttons."""
     bg_margin = PANEL_PADDING * layout.scale
     g_top = layout.origin_y + layout.grid_offset_y + layout.height_for_rows(layout.visible_rows) + bg_margin
     for rect in (_get_list_button_rect(layout), _get_plus_button_rect(layout)):

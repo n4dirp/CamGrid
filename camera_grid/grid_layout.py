@@ -569,10 +569,13 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         grid_width = 0.0
         tile_offsets = []
     grid_height = max(0.0, visible_rows * row_pitch - row_gap + (single_card_offset if visible_rows else 0.0))
-    plus_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
-    # Center the camera buttons in the content box so the add button, which
-    # can be taller than a short grid, shares the same vertical center.
-    grid_offset_y = (max(grid_height, plus_height) - grid_height) / 2.0
+    if _is_button_column(prefs.settings.show_list_button, prefs.settings.show_add_button, grid_height, scale):
+        buttons_height = (2 * PLUS_BUTTON_SIZE + PLUS_BUTTON_GAP) * scale
+    else:
+        buttons_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
+    # Center the buttons in the content box so they, which can be taller than
+    # a short grid, share the same vertical center.
+    grid_offset_y = (max(grid_height, buttons_height) - grid_height) / 2.0
 
     # The buttons always sit on the right, so their extent (gap + button,
     # past the scrollbar hit zone when one is shown) counts toward the
@@ -590,7 +593,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         elif not show_camera_buttons:
             button_extent = (button_count * PLUS_BUTTON_SIZE + (button_count - 1) * PLUS_BUTTON_GAP) * scale
         else:
-            button_extent = button_count * (PLUS_BUTTON_GAP + PLUS_BUTTON_SIZE) * scale
+            if _is_button_column(prefs.settings.show_list_button, prefs.settings.show_add_button, grid_height, scale):
+                button_extent = (PLUS_BUTTON_GAP + PLUS_BUTTON_SIZE) * scale
+            else:
+                button_extent = button_count * (PLUS_BUTTON_GAP + PLUS_BUTTON_SIZE) * scale
             if total_rows > effective_max_rows:
                 button_extent += (SCROLLBAR_WIDTH + 3) * scale
 
@@ -727,15 +733,27 @@ def _plus_button_width(scale: float, total_cameras: int, font_size: int) -> floa
     return ICON_SIZE * scale + LABEL_ICON_GAP * scale + text_w + 2 * LABEL_PADDING * scale
 
 
-def _get_button_row_rects(
+def _is_button_column(show_list_button: bool, show_add_button: bool, grid_height: float, scale: float) -> bool:
+    """Return True when both action buttons should stack vertically.
+
+    Stacking only fits when the drawn grid block is at least as tall as the
+    two buttons plus their gap, so a single tall thumbnail row stacks while
+    a single tile row, or a short run of dot rows, stays in a row.
+    """
+    return show_list_button and show_add_button and grid_height >= (2 * PLUS_BUTTON_SIZE + PLUS_BUTTON_GAP) * scale
+
+
+def _get_button_rects(
     layout: GridLayout,
 ) -> tuple[tuple[float, float, float, float] | None, tuple[float, float, float, float] | None]:
     """Return the (list button, plus button) rects, or (None, None) when they don't fit.
 
-    The list button sits left of the plus button, both on the right of the grid
-    (or scrollbar). An empty grid drops the tile gap so the row centers
-    cleanly inside its panel. Sizing reserves the row's space and RIGHT/CENTER
-    shift the grid left, so the row never flips or hides.
+    The buttons sit on the right of the grid (or scrollbar). When the grid
+    block is tall enough for both buttons stacked and both buttons are shown,
+    they stack in a column with the add button on top; otherwise they form
+    a row with the list button left of the plus button. An empty grid drops the
+    row centers cleanly inside its panel. Sizing reserves space and
+    RIGHT/CENTER shift the grid left, so the buttons never flip or hide.
     """
     if not layout.show_list_button and not layout.show_add_button:
         return None, None
@@ -744,10 +762,6 @@ def _get_button_row_rects(
     side_padding = (HORIZONTAL_PADDING * layout.scale) / 2.0
     right_limit = layout.region.width - layout.right_overlap - side_padding
 
-    # Center on the grid block so the buttons share the buttons' vertical center
-    grid_height = layout.height_for_rows(layout.visible_rows)
-    y = layout.origin_y + layout.grid_offset_y + (grid_height - height) / 2.0
-
     if sb := _get_scrollbar_layout(layout):
         base_x = sb.hit_right + gap
     elif layout.total_cameras < 1 or not layout.show_camera_buttons:
@@ -755,16 +769,27 @@ def _get_button_row_rects(
     else:
         base_x = layout.origin_x + layout.grid_width + gap
 
+    plus_width = (
+        _plus_button_width(layout.scale, layout.total_cameras, layout.font_size) if layout.show_add_button else height
+    )
     rects: list[tuple[float, float, float, float]] = []
-    x = base_x
-    if layout.show_list_button:
-        rects.append((round(x), round(y), height, height))
-        x += height + gap
-    if layout.show_add_button:
-        rects.append(
-            (round(x), round(y), _plus_button_width(layout.scale, layout.total_cameras, layout.font_size), height)
-        )
-    if not rects or rects[-1][0] + rects[-1][2] > right_limit:
+    # Center on the grid block so the buttons share its vertical center.
+    grid_height = layout.height_for_rows(layout.visible_rows)
+    if _is_button_column(layout.show_list_button, layout.show_add_button, grid_height, layout.scale):
+        y = layout.origin_y + layout.grid_offset_y + (grid_height - (2 * height + gap)) / 2.0
+        if layout.show_list_button:
+            rects.append((round(base_x), round(y), height, height))
+        if layout.show_add_button:
+            rects.append((round(base_x), round(y + height + gap), plus_width, height))
+    else:
+        y = layout.origin_y + layout.grid_offset_y + (grid_height - height) / 2.0
+        x = base_x
+        if layout.show_list_button:
+            rects.append((round(x), round(y), height, height))
+            x += height + gap
+        if layout.show_add_button:
+            rects.append((round(x), round(y), plus_width, height))
+    if not rects or max(rect[0] + rect[2] for rect in rects) > right_limit:
         return None, None
     list_rect = rects[0] if layout.show_list_button else None
     plus_rect = rects[-1] if layout.show_add_button else None
@@ -773,12 +798,12 @@ def _get_button_row_rects(
 
 def _get_plus_button_rect(layout: GridLayout) -> tuple[float, float, float, float] | None:
     """Return (x, y, w, h) of the plus button, or None if it doesn't fit."""
-    return _get_button_row_rects(layout)[1]
+    return _get_button_rects(layout)[1]
 
 
 def _get_list_button_rect(layout: GridLayout) -> tuple[float, float, float, float] | None:
     """Return (x, y, w, h) of the camera list button, or None if it doesn't fit."""
-    return _get_button_row_rects(layout)[0]
+    return _get_button_rects(layout)[0]
 
 
 def _is_mouse_in_plus_button(layout: GridLayout, mx: float, my: float) -> bool:
