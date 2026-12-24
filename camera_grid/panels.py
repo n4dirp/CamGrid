@@ -35,46 +35,52 @@ def draw_layout_section(layout, prefs):
         col.label(text="Alignment")
         col.row().prop(prefs.settings, "alignment", expand=True)
 
-        col = body.column(heading="Buttons", align=True)
-        col.prop(prefs.settings, "show_camera_buttons", text="Camera Buttons")
-        col.prop(prefs.settings, "show_list_button", text="Camera List")
-        col.prop(prefs.settings, "show_add_button", text="Add Camera")
-
         body.prop(prefs.settings, "master_alpha", text="Opacity")
 
-        if prefs.settings.show_camera_buttons:
-            col = body.column()
-            col.label(text="Display Mode")
-            col.prop(prefs.settings, "display_mode", text="Mode", expand=True)
+        col = body.column(heading="Objects", align=True)
+        col.prop(prefs.settings, "show_camera_buttons", text="Camera Switcher")
+        col.prop(prefs.settings, "show_list_button", text="Camera Menu")
+        col.prop(prefs.settings, "show_add_button", text="Add Camera")
 
-            # body.separator(factor=0.5)
+        if prefs.settings.show_camera_buttons:
             draw_display_options_section(body, prefs)
+
         draw_footer_info_section(body, prefs)
 
 
 def draw_display_options_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_display_options", default_closed=False)
-    header.label(text="Options")
+    header.label(text="Switcher")
     if body:
-        sub = body.column(align=True)
-        sub.active = prefs.settings.show_camera_buttons
+        col = body.column()
+        col.label(text="Display Mode")
+        col.prop(prefs.settings, "display_mode", text="Mode", expand=True)
+
+        col = body.column()
+        col.label(text="Options")
         if prefs.settings.display_mode == "THUMBNAILS":
-            sub.prop(prefs.settings, "preview_size", text="Size")
+            sub = col.column(align=True)
             sub.prop(prefs.settings, "preview_max_rows", text="Max Rows")
             sub.prop(prefs.settings, "preview_max_columns", text="Max Columns")
+
+            body.prop(prefs.settings, "preview_size", text="Size")
+
         elif prefs.settings.display_mode == "DOTS":
+            sub = col.column(align=True)
             sub.prop(prefs.settings, "dots_max_rows", text="Max Rows")
             sub.prop(prefs.settings, "dots_max_columns", text="Max Columns")
         else:
-            sub.prop(prefs.settings, "tile_size", text="Size")
+            sub = col.column(align=True)
             sub.prop(prefs.settings, "max_rows", text="Max Rows")
             sub.prop(prefs.settings, "max_columns", text="Max Columns")
+            body.prop(prefs.settings, "tile_size", text="Width")
 
         if prefs.settings.display_mode == "THUMBNAILS":
             grid = body.grid_flow(columns=2, row_major=False, align=True)
             grid.prop(prefs.settings, "show_preview_names", text="Camera Name")
             grid.prop(prefs.settings, "show_status_icons", text="Status Icons")
             grid.prop(prefs.settings, "use_hide_overlays_in_preview", text="Hide Overlays")
+            grid.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
 
             col = body.column()
             col.label(text="Auto-Refresh Thumbnails")
@@ -83,16 +89,16 @@ def draw_display_options_section(layout, prefs):
             sub = row.row(align=True)
             sub.active = prefs.settings.use_preview_auto_refresh
             sub.prop(prefs.settings, "auto_refresh_shading_mode", text="")
-        elif prefs.settings.display_mode == "TILES":
-            body.prop(prefs.settings, "show_status_icons", text="Status Icons")
 
-        if prefs.settings.display_mode != "DOTS":
-            body.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
+        elif prefs.settings.display_mode == "TILES":
+            row = body.row()
+            row.prop(prefs.settings, "show_status_icons", text="Status Icons")
+            row.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
 
 
 def draw_footer_info_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_footer_info", default_closed=False)
-    header.label(text="Info")
+    header.label(text="Text")
     if body:
         grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
