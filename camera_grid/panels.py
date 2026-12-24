@@ -25,22 +25,24 @@ def draw_filter_section(layout, prefs, props):
         sub.prop(prefs.settings, "follow_local_view", text="Follow Local View")
 
 
-def draw_layout_section(layout, prefs):
+def draw_layout_section(layout, prefs, context):
     header, body = layout.panel("CAMGRID_PT_camera_grid_ui", default_closed=False)
     header.label(text="Overlay")
     if body:
+        body.active = viewport_grid.is_grid_active(context)
+
         body.prop(prefs.settings, "show_by_default", text="Show by Default")
 
         col = body.column()
         col.label(text="Alignment")
         col.row().prop(prefs.settings, "alignment", expand=True)
 
-        body.prop(prefs.settings, "master_alpha", text="Opacity")
-
         col = body.column(heading="Objects", align=True)
         col.prop(prefs.settings, "show_camera_buttons", text="Camera Switcher")
         col.prop(prefs.settings, "show_list_button", text="Camera Menu")
         col.prop(prefs.settings, "show_add_button", text="Add Camera")
+
+        body.prop(prefs.settings, "master_alpha", text="Opacity")
 
         if prefs.settings.show_camera_buttons:
             draw_display_options_section(body, prefs)
@@ -176,7 +178,7 @@ class CAMGRID_PT_grid_popup(Panel):
 
         # layout.separator()
         draw_filter_section(layout, prefs, props)
-        draw_layout_section(layout, prefs)
+        draw_layout_section(layout, prefs, context)
         # draw_footer_info_section(layout, prefs)
         draw_interaction_section(layout, prefs)
         draw_frame_camera_section(layout, prefs)
@@ -213,7 +215,7 @@ class CAMGRID_PT_grid_sidebar(Panel):
         layout.operator("camgrid.frame_camera", icon="MOD_LENGTH")
 
         draw_filter_section(layout, prefs, props)
-        draw_layout_section(layout, prefs)
+        draw_layout_section(layout, prefs, context)
         draw_interaction_section(layout, prefs)
         draw_frame_camera_section(layout, prefs)
 

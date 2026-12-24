@@ -338,7 +338,7 @@ def toggle_grid(context: Context):
 
 class CAMGRID_OT_toggle_grid(Operator):
     bl_idname = "camgrid.toggle_grid"
-    bl_label = "Camera Grid"
+    bl_label = "Camera Grid Overlay"
     bl_description = (
         "Toggle the camera grid overlay.\n\n"
         "Shortcuts (Over-Grid):\n"

@@ -477,12 +477,12 @@ class CAMGRID_AddonPreferences(AddonPreferences):
         layout.use_property_split = True
         layout.use_property_decorate = False
 
-        layout.label(text="Settings")
-        layout.row().prop(self.settings, "panel_location", expand=True)
-        layout.prop(self.settings, "show_by_default")
+        layout.label(text="General")
+        layout.row().prop(self.settings, "panel_location", text="Settings location", expand=True)
+        layout.prop(self.settings, "show_by_default", text="Show Overlay by Default")
 
         layout.separator()
-        layout.label(text="Viewport Shortcuts")
+        layout.label(text="3D Viewport Shortcuts")
 
         wm = context.window_manager
         kc = wm.keyconfigs.user
@@ -505,7 +505,7 @@ class CAMGRID_AddonPreferences(AddonPreferences):
         if needs_restore:
             layout.operator("camgrid.restore_grid_keymap", text="Restore Default Shortcuts")
 
-        layout.prop(self.settings, "use_escape_to_close", text="Exit with Escape Key")
+        layout.prop(self.settings, "use_escape_to_close", text="Exit Overlay with Escape Key")
 
         layout.separator()
         col = layout.column(align=True)
