@@ -290,6 +290,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
                 y + (layout.th - icon_size) / 2,
                 icon_size,
                 layout.master_alpha,
+                color=text_color,
             )
             icon_x += icon_size + icon_pad
         if anim_flags[1]:
@@ -299,6 +300,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
                 y + (layout.th - icon_size) / 2,
                 icon_size,
                 layout.master_alpha,
+                color=text_color,
             )
 
 
@@ -399,6 +401,7 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
                     y + layout.th - glyph - gpad,
                     glyph,
                     layout.master_alpha,
+                    color=colors["info_text"],
                 )
             if anim_flags[0]:
                 offset = glyph + gpad * 2 if anim_flags[1] else 0.0
@@ -408,6 +411,7 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
                     y + layout.th - glyph - gpad,
                     glyph,
                     layout.master_alpha,
+                    color=colors["info_text"],
                 )
 
         # Draw Light Tile Border
