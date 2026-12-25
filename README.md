@@ -70,6 +70,22 @@ Drag the generated `camera_grid-<version>.zip` into Blender.
 | `Shift+Scroll` | Switch camera or scroll rows (inverted)      |
 | `Ctrl+Scroll`  | Resize tiles                                 |
 
+## Display Modes
+
+Three modes, switchable from the panel or with `Ctrl+Shift+1/2/3` over the grid:
+
+- **Dots** — one small dot per camera.
+- **Labels** — colored tiles with camera names.
+- **Thumbnails** — each tile shows a small preview of the camera's view.
+
+### How Thumbnails Work
+
+Thumbnails are quick offscreen snapshots of the viewport, not full renders. They render lazily in small batches, are cached, and refresh automatically when a camera changes; `F5` refreshes all of them. Previews always use Solid shading, whatever the viewport's shading is.
+
+### Why Rendered Viewports Are Slow
+
+Generating previews from a Rendered viewport switches it to Solid and back, and returning to Rendered forces Cycles or Eevee to resync and restart sampling. To avoid this, turn off **Generate in Rendered Mode** — tiles then show camera names instead, and `F5` still forces a one-off refresh. Dots and Labels modes render no previews at all.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) or the [version history](https://extensions.blender.org/add-ons/camera-grid/versions/) on Blender Extensions.
