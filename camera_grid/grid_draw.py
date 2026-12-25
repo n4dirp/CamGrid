@@ -394,11 +394,23 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
         if any(anim_flags):
             glyph = ICON_SIZE * layout.scale
             gpad = 4 * layout.scale
+            icon_y = y + layout.th - glyph - gpad
+            icon_count = int(anim_flags[0]) + int(anim_flags[1])
+            icon_span = 2 * glyph + 2 * gpad if icon_count == 2 else glyph
+            chip_pad = 2 * layout.scale
+            _draw_filled_rounded_rect(
+                x + layout.tw - gpad - icon_span - chip_pad,
+                icon_y - chip_pad,
+                icon_span + chip_pad * 2,
+                glyph + chip_pad * 2,
+                layout.radius,
+                _rgba((0.0, 0.0, 0.0), 0.3 * layout.master_alpha),
+            )
             if anim_flags[1]:
                 _draw_icon(
                     "constraint",
                     x + layout.tw - glyph - gpad,
-                    y + layout.th - glyph - gpad,
+                    icon_y,
                     glyph,
                     layout.master_alpha,
                     color=colors["info_text"],
@@ -408,7 +420,7 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
                 _draw_icon(
                     "anim_data",
                     x + layout.tw - glyph - gpad - offset,
-                    y + layout.th - glyph - gpad,
+                    icon_y,
                     glyph,
                     layout.master_alpha,
                     color=colors["info_text"],
