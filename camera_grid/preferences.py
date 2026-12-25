@@ -209,7 +209,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     show_filter_button: BoolProperty(
         name="Filter Button",
         description="Show the camera filter menu button before the camera switcher in the grid overlay",
-        default=True,
+        default=False,
         update=_update_redraw,
     )
     show_list_button: BoolProperty(

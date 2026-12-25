@@ -30,6 +30,7 @@ GROUP_TILE_GAP = 1
 ROW_GAP = 4
 PLUS_BUTTON_GAP = 4
 PANEL_PADDING = 5
+PANEL_RADIUS_SCALE = 1.1
 BOTTOM_MARGIN = 31
 HORIZONTAL_PADDING = 30
 SHADOW_OFFSET = 1
@@ -469,10 +470,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     row_gap = GROUP_TILE_GAP * scale if single_collection else ROW_GAP * scale if collection_bar_h else gap
     single_card_offset = card_offset if single_collection else 0.0
     row_pitch = th + row_gap if single_collection else th + card_offset + row_gap
-    widget_roundness = _theme("user_interface.wcol_regular.roundness", 0)
-    panel_roundness = _theme("user_interface.panel_roundness", 0)
-    tile_radius = widget_roundness * 10.0 * scale
-    panel_radius_val = panel_roundness * 10.0 * scale
+    widget_roundness = _theme("user_interface.wcol_regular.roundness", 0.4) * 12.0
+    panel_roundness = _theme("user_interface.panel_roundness", 0.4) * 12.0
+    tile_radius = widget_roundness * scale
+    panel_radius_val = panel_roundness * PANEL_RADIUS_SCALE * scale
     has_info = _has_info_content(prefs)
     footer_on_top = has_info and prefs.settings.footer_position == "TOP"
     bottom_margin = BOTTOM_MARGIN * scale + shelf_height + bottom_header_height
