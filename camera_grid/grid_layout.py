@@ -55,7 +55,9 @@ FONT_ID = 0
 BADGE_FONT_ID = 0
 INFO_TEXT_OFFSET_Y = 23
 INFO_TEXT_TOP_GAP = 10
-INFO_LINE_GAP = 4
+INFO_VALUE_GAP = 6
+# Matches Blender's VIEW3D_OVERLAY_LINEHEIGHT (widget font points x 1.6).
+STATS_LINE_HEIGHT_FACTOR = 1.6
 ICON_SIZE = 16
 STATUS_SIZE = TILE_HEIGHT
 
@@ -521,7 +523,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         bottom_margin -= (INFO_TEXT_OFFSET_Y - 3) * scale
     if footer_multiline:
         info_line_count = len(_build_info_parts(prefs.settings, scene, scene.camera, cameras))
-        info_line_height = font_size + INFO_LINE_GAP * scale
+        info_line_height = FONT_SIZE * STATS_LINE_HEIGHT_FACTOR * scale
         info_reserve = INFO_TEXT_TOP_GAP * scale + max(0, info_line_count - 1) * info_line_height + font_size
     elif footer_on_top:
         info_reserve = (INFO_TEXT_OFFSET_Y - 3) * scale

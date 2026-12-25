@@ -28,14 +28,15 @@ from .grid_layout import (
     FONT_SIZE,
     HORIZONTAL_PADDING,
     ICON_SIZE,
-    INFO_LINE_GAP,
     INFO_TEXT_TOP_GAP,
+    INFO_VALUE_GAP,
     LABEL_ICON_GAP,
     LABEL_TEXT_PADDING,
     PANEL_PADDING,
     SCROLLBAR_WIDTH,
     SCROLLBAR_WIDTH_HOVER,
     SHADOW_OFFSET,
+    STATS_LINE_HEIGHT_FACTOR,
     STATUS_SIZE,
     GridLayout,
     _camera_collection_name,
@@ -855,12 +856,23 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
         iy = layout.origin_y - layout.info_offset_y
 
     if layout.footer_multiline:
-        line_height = layout.font_size + INFO_LINE_GAP * layout.scale
-        for i, part in enumerate(parts):
+        line_height = FONT_SIZE * STATS_LINE_HEIGHT_FACTOR * layout.scale
+        rows = [part.split(": ", 1) for part in parts]
+        label_width = max(blf.dimensions(font_id, row[0])[0] for row in rows)
+        value_gap = INFO_VALUE_GAP * layout.scale
+        value_widths = [blf.dimensions(font_id, row[1])[0] for row in rows if len(row) > 1]
+        block_width = label_width + value_gap + max(value_widths, default=0.0)
+        for i, row in enumerate(rows):
             line_y = iy + (len(parts) - 1 - i) * line_height
-            line_width = blf.dimensions(font_id, part)[0]
-            line_x = _footer_line_x(layout, panel_left, panel_right, line_width)
-            _draw_text_with_outline(font_id, part, line_x, line_y, colors["info_text"], base_color=colors["info_text"])
+            line_x = _footer_line_x(layout, panel_left, panel_right, block_width)
+            _draw_text_with_outline(
+                font_id, row[0], line_x, line_y, colors["info_text"], base_color=colors["info_text"]
+            )
+            if len(row) > 1:
+                value_x = line_x + label_width + value_gap
+                _draw_text_with_outline(
+                    font_id, row[1], value_x, line_y, colors["info_text"], base_color=colors["info_text"]
+                )
     else:
         info_text = " | ".join(parts)
         iw, _ = blf.dimensions(font_id, info_text)
