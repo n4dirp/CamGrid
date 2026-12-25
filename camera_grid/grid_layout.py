@@ -23,8 +23,11 @@ from .helpers import (
 #    Constants
 # ------------------------------------------------------------------------
 
-DOT_WIDTH = 16
-DOT_HEIGHT = 10
+DOT_WIDTH = 18
+DOT_HEIGHT = 12
+DOTS_TILE_GAP = 4
+DOTS_GROUP_TILE_GAP = 3
+DOTS_COLLECTION_CARD_GAP = 3
 TILE_HEIGHT = 20
 TILE_GAP = 3
 GROUP_TILE_GAP = 1
@@ -47,6 +50,7 @@ COLLECTION_FONT_SIZE = 9
 COLLECTION_BAR_HEIGHT = 12
 COLLECTION_CARD_GAP = 1
 COLLECTION_ICON_GAP = 2
+DOTS_COLLECTION_BAR_HEIGHT = 3
 FONT_ID = 0
 BADGE_FONT_ID = 0
 INFO_TEXT_OFFSET_Y = 23
@@ -133,6 +137,7 @@ class GridLayout:
     tile_offsets: list[float]
     tile_widths: list[float]
     single_collection: bool
+    collection_bar_text: bool
 
     @property
     def bar_offset(self) -> float:
@@ -471,7 +476,9 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         th = TILE_HEIGHT * scale
         effective_max_rows = prefs.settings.max_rows
 
-    gap = TILE_GAP * scale
+    is_dots = prefs.settings.display_mode == "DOTS"
+    gap = DOTS_TILE_GAP * scale if is_dots else TILE_GAP * scale
+    group_gap = DOTS_GROUP_TILE_GAP * scale if is_dots else GROUP_TILE_GAP * scale
     font_size = max(8, int(FONT_SIZE * scale))
     is_label_mode = prefs.settings.display_mode == "TILES"
     if is_label_mode and total_cameras:
@@ -480,12 +487,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         ]
     else:
         tile_widths = [tw] * total_cameras
-    collection_bar_h = (
-        COLLECTION_BAR_HEIGHT * scale
-        if prefs.settings.show_collection_bar and prefs.settings.display_mode != "DOTS" and total_cameras >= 1
-        else 0.0
-    )
-    collection_card_gap = COLLECTION_CARD_GAP * scale if collection_bar_h else 0.0
+    bar_height = DOTS_COLLECTION_BAR_HEIGHT if prefs.settings.display_mode == "DOTS" else COLLECTION_BAR_HEIGHT
+    collection_bar_h = bar_height * scale if prefs.settings.show_collection_bar and total_cameras >= 1 else 0.0
+    card_gap_const = DOTS_COLLECTION_CARD_GAP if is_dots else COLLECTION_CARD_GAP
+    collection_card_gap = card_gap_const * scale if collection_bar_h else 0.0
     card_offset = collection_card_gap + collection_bar_h
     collection_names_all = [_camera_collection_name(cam) for cam in cameras] if collection_bar_h else []
     single_collection = bool(
@@ -494,8 +499,13 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         and all(name == collection_names_all[0] for name in collection_names_all)
     )
     # With one shared collection the card sits under the bottom row only, so
-    # rows separate by GROUP_TILE_GAP instead of ROW_GAP.
-    row_gap = GROUP_TILE_GAP * scale if single_collection else ROW_GAP * scale if collection_bar_h else gap
+    # rows separate by the tighter group gap instead of ROW_GAP.
+    if single_collection:
+        row_gap = group_gap
+    elif collection_bar_h and not is_dots:
+        row_gap = ROW_GAP * scale
+    else:
+        row_gap = gap
     single_card_offset = card_offset if single_collection else 0.0
     row_pitch = th + row_gap if single_collection else th + card_offset + row_gap
     widget_roundness = _theme("user_interface.wcol_regular.roundness", 0.4) * 12.0
@@ -588,9 +598,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         width_names = collection_names_all if collection_bar_h else [""] * total_cameras
         while (
             columns > 1
-            and _max_row_width(
-                tile_widths, width_names, columns, total_cameras, gap, GROUP_TILE_GAP * scale, bool(collection_bar_h)
-            )
+            and _max_row_width(tile_widths, width_names, columns, total_cameras, gap, group_gap, bool(collection_bar_h))
             > max_available_width
         ):
             columns -= 1
@@ -611,7 +619,6 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
 
     start_index = first_visible_row * columns
     end_index = min(total_cameras, last_visible_row * columns)
-    group_gap = GROUP_TILE_GAP * scale
     width_names = collection_names_all if collection_bar_h else [""] * total_cameras
     tile_offsets = _visible_tile_offsets(
         tile_widths, width_names, start_index, end_index, columns, gap, group_gap, bool(collection_bar_h)
@@ -729,6 +736,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         tile_offsets=tile_offsets,
         tile_widths=tile_widths,
         single_collection=single_collection,
+        collection_bar_text=prefs.settings.display_mode != "DOTS",
     )
 
 

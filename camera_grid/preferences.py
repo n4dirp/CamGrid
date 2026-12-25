@@ -204,8 +204,8 @@ class CAMGRID_PG_settings(PropertyGroup):
     )
     show_collection_bar: BoolProperty(
         name="Show Collection Bar",
-        description="Show the collection name in a bar under each run of camera tiles sharing a "
-        "collection, or a single bar when all cameras share one collection",
+        description="Show a bar under each run of camera tiles sharing a collection, or a single "
+        "bar when all cameras share one collection; Dots mode shows a color strip without names",
         default=True,
         update=_update_redraw,
     )

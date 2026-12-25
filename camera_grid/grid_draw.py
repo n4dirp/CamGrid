@@ -139,6 +139,12 @@ def _draw_dot_tiles(layout: GridLayout, colors: dict):
             base_col = colors["tile_default"]
 
         radius = layout.radius
+        # Inset the fill by the outline width so the border reads as a clean ring.
+        inset = line_width
+        fill_w = layout.tw - 2 * inset
+        fill_h = layout.th - 2 * inset
+        fill_radius = max(0.0, radius - inset)
+
         # Draw the background shadow
         _draw_filled_rounded_rect(
             x,
@@ -150,12 +156,17 @@ def _draw_dot_tiles(layout: GridLayout, colors: dict):
         )
 
         # Draw the tile background
-        _draw_filled_rounded_rect(x, y, layout.tw, layout.th, radius, base_col)
+        _draw_filled_rounded_rect(x + inset, y + inset, fill_w, fill_h, fill_radius, base_col)
 
         # Draw the tile highlight (if hovered)
         if is_hovered:
             _draw_filled_rounded_rect(
-                x, y, layout.tw, layout.th, radius, _rgba(colors["text"], 0.04 * layout.master_alpha)
+                x + inset,
+                y + inset,
+                fill_w,
+                fill_h,
+                fill_radius,
+                _rgba(colors["text"], 0.04 * layout.master_alpha),
             )
 
         _draw_rounded_rect_border(x, y, layout.tw, layout.th, radius, colors["tile_border"], line_width)
@@ -656,6 +667,7 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
     """Draw a card under each run of same-collection tiles, tinted by the collection color.
 
     A single collection spanning all cameras draws one card under the bottom row.
+    In DOTS mode the card carries no name or icon, only the color strip.
     """
     bar_h = layout.collection_bar_h
     if bar_h <= 0:
@@ -706,6 +718,8 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
         _draw_rounded_rect_border(
             first_x, card_y, card_w, bar_h, radius, _alpha_mul(colors["tile_border"], 0.6), 0.5 * layout.scale
         )
+        if not layout.collection_bar_text:
+            continue
         text = _truncate_text_end(font_id, name, max(0.0, card_w - 2 * pad - icon_size - icon_gap))
         if not text:
             continue

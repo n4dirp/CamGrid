@@ -71,6 +71,7 @@ def draw_display_options_section(layout, prefs):
             sub = col.column(align=True)
             sub.prop(prefs.settings, "dots_max_rows", text="Max Rows")
             sub.prop(prefs.settings, "dots_max_columns", text="Max Columns")
+            col.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
         else:
             sub = col.column(align=True)
             sub.prop(prefs.settings, "max_rows", text="Max Rows")
