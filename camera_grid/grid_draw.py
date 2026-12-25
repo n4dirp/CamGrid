@@ -36,6 +36,7 @@ from .grid_layout import (
     SCROLLBAR_WIDTH,
     SCROLLBAR_WIDTH_HOVER,
     SHADOW_OFFSET,
+    STATUS_SIZE,
     GridLayout,
     _camera_collection_name,
     _compute_grid_layout,
@@ -194,7 +195,6 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
     ellipsis_width = blf.dimensions(font_id, "...")[0]
     inset = line_width * 2
     icon_size = ICON_SIZE * layout.scale
-    icon_pad = 5 * layout.scale
     radius = layout.radius
 
     for i in range(layout.start_index, layout.end_index):
@@ -252,7 +252,7 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
 
         anim_flags = _camera_anim_flags(cam) if prefs.settings.show_status_icons else (False, False)
         icon_count = int(anim_flags[0]) + int(anim_flags[1])
-        icon_w = icon_count * (icon_size + icon_pad)
+        icon_w = icon_count * STATUS_SIZE * layout.scale
         if icon_count and tile_w <= icon_w + 19 * layout.scale:
             anim_flags = (False, False)
             icon_w = 0.0
@@ -288,20 +288,30 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
             shadow_offset=text_shadow_offset,
         )
         icon_x = x + tile_w - icon_w
+        if any(anim_flags):
+            _draw_filled_rounded_rect(
+                x + tile_w - icon_w,
+                y,
+                icon_w,
+                layout.th,
+                layout.radius,
+                _rgba((0.0, 0.0, 0.0), 0.3 * layout.master_alpha),
+            )
+        status_pad = (STATUS_SIZE * layout.scale - icon_size) / 2
         if anim_flags[0]:
             _draw_icon(
                 "anim_data",
-                icon_x,
+                icon_x + status_pad,
                 y + (layout.th - icon_size) / 2,
                 icon_size,
                 layout.master_alpha,
                 color=text_color,
             )
-            icon_x += icon_size + icon_pad
+            icon_x += STATUS_SIZE * layout.scale
         if anim_flags[1]:
             _draw_icon(
                 "constraint",
-                icon_x,
+                icon_x + status_pad,
                 y + (layout.th - icon_size) / 2,
                 icon_size,
                 layout.master_alpha,

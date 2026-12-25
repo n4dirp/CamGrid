@@ -57,6 +57,7 @@ INFO_TEXT_OFFSET_Y = 23
 INFO_TEXT_TOP_GAP = 10
 INFO_LINE_GAP = 4
 ICON_SIZE = 16
+STATUS_SIZE = TILE_HEIGHT
 
 PLUS_BUTTON_SIZE = 20
 
@@ -339,7 +340,7 @@ def _label_tile_width(
     if show_status_icons:
         anim_flags = _camera_anim_flags(cam)
         icon_count = int(anim_flags[0]) + int(anim_flags[1])
-        needed += icon_count * (ICON_SIZE * scale + 5 * scale)
+        needed += icon_count * STATUS_SIZE * scale
     return min(needed, max_width)
 
 
