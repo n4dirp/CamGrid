@@ -4,6 +4,7 @@ from bpy.types import Panel
 
 from . import viewport_grid
 from .icons import _camera_grid_icon_id
+from .presets import CAMGRID_PT_presets
 
 # ---------------------------------------------------------------------------
 #  Draw helpers (shared between popup and sidebar panel)
@@ -193,7 +194,9 @@ class CAMGRID_PT_grid_popup(Panel):
         prefs = context.preferences.addons.get(__package__).preferences
         props = context.scene.camgrid_props
 
-        layout.label(text="Camera Grid")
+        row = layout.row()
+        row.label(text="Camera Grid")
+        CAMGRID_PT_presets.draw_panel_header(row)
 
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs, context)
@@ -216,6 +219,11 @@ class CAMGRID_PT_grid_sidebar(Panel):
     def poll(cls, context):
         prefs = context.preferences.addons[__package__].preferences
         return prefs.settings.panel_location == "UI"
+
+    def draw_header_preset(self, context):
+        """Show the presets menu in the panel header."""
+        row = self.layout.row(align=True)
+        CAMGRID_PT_presets.draw_panel_header(row)
 
     def draw(self, context):
         layout = self.layout

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Added a presets menu to the camera grid panel for saving, applying, and removing camera grid setting presets
 - Added an Overlay Resolution option that renders camera previews at a higher resolution so viewport overlay elements appear smaller when overlays are shown
 - Added a filter button before the camera switcher in the grid overlay that opens a menu to pick the camera source collection
 - Added dynamic sizing for label mode tiles, which now size to fit the camera name up to a maximum width

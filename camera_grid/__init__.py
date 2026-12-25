@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import logging
+import os
 
 import bpy
 from bpy.props import PointerProperty
@@ -11,10 +12,13 @@ from . import icons, viewport_grid
 from .panels import CAMGRID_PT_grid_popup, CAMGRID_PT_grid_sidebar, draw_grid_header_button
 from .preferences import CAMGRID_PG_scene, _update_logger_from_prefs
 from .preferences import classes as prefs_classes
+from .presets import classes as preset_classes
 
 logger = logging.getLogger(__package__)
 logger.propagate = False
 logger.addHandler(logging.NullHandler())
+
+ADDON_DIR = os.path.dirname(__file__)
 
 # ------------------------------------------------------------------------
 #    Keymap
@@ -49,13 +53,17 @@ def _unregister_keymaps():
 
 classes = (
     *prefs_classes,
+    *preset_classes,
     CAMGRID_PT_grid_popup,
     CAMGRID_PT_grid_sidebar,
     *viewport_grid.classes,
 )
 
+_preset_path_registered = False
+
 
 def register():
+    global _preset_path_registered
     for cls in classes:
         bpy.utils.register_class(cls)
 
@@ -66,8 +74,16 @@ def register():
     viewport_grid.register()
     _register_keymaps()
 
+    bpy.utils.register_preset_path(ADDON_DIR)
+    _preset_path_registered = True
+
 
 def unregister():
+    global _preset_path_registered
+    if _preset_path_registered:
+        bpy.utils.unregister_preset_path(ADDON_DIR)
+        _preset_path_registered = False
+
     _unregister_keymaps()
     bpy.types.VIEW3D_HT_header.remove(draw_grid_header_button)
     icons._unload_icons()
