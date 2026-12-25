@@ -476,6 +476,11 @@ class CAMGRID_PG_settings(PropertyGroup):
         ],
         default="UI",
     )
+    show_header_toggle: BoolProperty(
+        name="Header Toggle",
+        description="Keep the grid toggle button in the 3D viewport header when controls are in the sidebar",
+        default=True,
+    )
 
 
 def _poll_collection_with_cameras(self, obj):
@@ -525,6 +530,8 @@ class CAMGRID_AddonPreferences(AddonPreferences):
 
         layout.label(text="General")
         layout.row().prop(self.settings, "panel_location", text="Settings location", expand=True)
+        if self.settings.panel_location == "UI":
+            layout.prop(self.settings, "show_header_toggle", text="Show Header Toggle")
         layout.prop(self.settings, "show_by_default", text="Show Overlay by Default")
 
         layout.separator()

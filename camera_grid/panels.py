@@ -247,14 +247,14 @@ def draw_grid_header_button(self, context):
     if context.area.type != "VIEW_3D":
         return
     prefs = context.preferences.addons.get(__package__).preferences
-    if prefs.settings.panel_location != "HEADER":
+    settings = prefs.settings
+    if settings.panel_location != "HEADER" and not settings.show_header_toggle:
         return
-    layout = self.layout
+    row = self.layout.row(align=True)
     grid_active = viewport_grid.is_grid_active(context)
-
-    row = layout.row(align=True)
     row.operator("camgrid.toggle_grid", text="", icon_value=_camera_grid_icon_id(), depress=grid_active)
-    if grid_active and prefs.settings.display_mode == "THUMBNAILS":
-        row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
-    row.operator("camgrid.frame_camera", text="", icon="MOD_LENGTH")
-    row.popover("CAMGRID_PT_grid_popup", text="")
+    if settings.panel_location == "HEADER":
+        if grid_active and settings.display_mode == "THUMBNAILS":
+            row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
+        row.operator("camgrid.frame_camera", text="", icon="MOD_LENGTH")
+        row.popover("CAMGRID_PT_grid_popup", text="")
