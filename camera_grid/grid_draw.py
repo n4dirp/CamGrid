@@ -858,10 +858,16 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
     if layout.footer_multiline:
         line_height = FONT_SIZE * STATS_LINE_HEIGHT_FACTOR * layout.scale
         rows = [part.split(": ", 1) for part in parts]
-        label_width = max(blf.dimensions(font_id, row[0])[0] for row in rows)
         value_gap = INFO_VALUE_GAP * layout.scale
-        value_widths = [blf.dimensions(font_id, row[1])[0] for row in rows if len(row) > 1]
-        block_width = label_width + value_gap + max(value_widths, default=0.0)
+        label_width = 0.0
+        block_width = 0.0
+        for row in rows:
+            label_w = blf.dimensions(font_id, row[0])[0]
+            if len(row) > 1:
+                label_width = max(label_width, label_w)
+                block_width = max(block_width, label_w + value_gap + blf.dimensions(font_id, row[1])[0])
+            else:
+                block_width = max(block_width, label_w)
         for i, row in enumerate(rows):
             line_y = iy + (len(parts) - 1 - i) * line_height
             line_x = _footer_line_x(layout, panel_left, panel_right, block_width)
