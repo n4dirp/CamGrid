@@ -7,6 +7,7 @@ from bpy.props import StringProperty
 from bpy.types import Context, Menu, Operator
 
 from .grid_layout import _camera_collection_name, _filter_cameras
+from .helpers import redraw_ui
 
 logger = logging.getLogger(__package__)
 
@@ -88,6 +89,25 @@ def _menu_cameras(context: Context) -> list[bpy.types.Object]:
     return cameras
 
 
+def _menu_collections(context: Context) -> list[bpy.types.Collection]:
+    """Return the collections the filter menu lists, in name order.
+
+    Mirrors the source collection picker's poll: with the camera collection
+    filter on, only collections holding at least one camera qualify.
+    """
+    try:
+        prefs = context.preferences.addons.get(__package__).preferences
+    except (KeyError, AttributeError, ReferenceError):
+        prefs = None
+    only_with_cameras = prefs is not None and prefs.settings.use_filter_camera_collections
+    collections = [
+        coll
+        for coll in bpy.data.collections
+        if not only_with_cameras or any(o.type == "CAMERA" for o in coll.all_objects)
+    ]
+    return sorted(collections, key=lambda coll: coll.name)
+
+
 def _open_camera_list_menu(context: Context, area=None, region=None) -> None:
     """Open the camera list menu under this viewport's context."""
     if area is None or area.type != "VIEW_3D":
@@ -98,6 +118,18 @@ def _open_camera_list_menu(context: Context, area=None, region=None) -> None:
             bpy.ops.wm.call_menu(name="CAMGRID_MT_camera_list")
     except RuntimeError as error:
         logger.debug("camera list menu: %s", error)
+
+
+def _open_filter_menu(context: Context, area=None, region=None) -> None:
+    """Open the camera filter menu under this viewport's context."""
+    if area is None or area.type != "VIEW_3D":
+        return
+    space = area.spaces.active
+    try:
+        with context.temp_override(window=context.window, area=area, region=region, space_data=space):
+            bpy.ops.wm.call_menu(name="CAMGRID_MT_filter_menu")
+    except RuntimeError as error:
+        logger.debug("filter menu: %s", error)
 
 
 class CAMGRID_OT_switch_camera_by_name(Operator):
@@ -117,6 +149,27 @@ class CAMGRID_OT_switch_camera_by_name(Operator):
         region = next((r for r in area.regions if r.type == "WINDOW"), None) if area else None
         _set_active_camera(context, cam, area)
         _apply_switch_action(context, area, region)
+        return {"FINISHED"}
+
+
+class CAMGRID_OT_set_source_collection(Operator):
+    """Set the collection the grid filters its cameras by."""
+
+    bl_idname = "camgrid.set_source_collection"
+    bl_label = "Set Source Collection"
+    bl_options = {"INTERNAL"}
+
+    collection_name: StringProperty(name="Collection", default="")
+
+    def execute(self, context: Context):
+        props = getattr(context.scene, "camgrid_props", None)
+        if props is None:
+            return {"CANCELLED"}
+        coll = bpy.data.collections.get(self.collection_name) if self.collection_name else None
+        if self.collection_name and coll is None:
+            return {"CANCELLED"}
+        props.source_collection = coll
+        redraw_ui("VIEW_3D")
         return {"FINISHED"}
 
 
@@ -141,7 +194,35 @@ class CAMGRID_MT_camera_list(Menu):
             item.camera_name = cam.name
 
 
+class CAMGRID_MT_filter_menu(Menu):
+    """List the collections the grid can filter its cameras by."""
+
+    bl_label = "Camera Filter"
+
+    def draw(self, context: Context) -> None:
+        layout = self.layout
+        props = getattr(context.scene, "camgrid_props", None)
+        if props is None:
+            return
+        current = props.source_collection
+        item = layout.operator(
+            "camgrid.set_source_collection",
+            text="All Cameras",
+            icon="RADIOBUT_ON" if current is None else "RADIOBUT_OFF",
+        )
+        item.collection_name = ""
+        for coll in _menu_collections(context):
+            item = layout.operator(
+                "camgrid.set_source_collection",
+                text=coll.name,
+                icon="RADIOBUT_ON" if coll == current else "RADIOBUT_OFF",
+            )
+            item.collection_name = coll.name
+
+
 classes = (
     CAMGRID_OT_switch_camera_by_name,
+    CAMGRID_OT_set_source_collection,
     CAMGRID_MT_camera_list,
+    CAMGRID_MT_filter_menu,
 )

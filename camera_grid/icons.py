@@ -14,6 +14,7 @@ _ICON_FILES: tuple[tuple[str, str], ...] = (
     ("anim_data", "blender_icon_anim_data.png"),
     ("constraint", "blender_icon_constraint.png"),
     ("group", "blender_icon_group.png"),
+    ("filter", "blender_icon_filter.png"),
 )
 
 _PREVIEW_ICON_FILES: tuple[tuple[str, str], ...] = (

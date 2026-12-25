@@ -38,8 +38,9 @@ def draw_layout_section(layout, prefs, context):
         col.row().prop(prefs.settings, "alignment", expand=True)
 
         col = body.column(heading="Objects", align=True)
+        col.prop(prefs.settings, "show_filter_button", text="Camera Filter")
         col.prop(prefs.settings, "show_camera_buttons", text="Camera Switcher")
-        col.prop(prefs.settings, "show_list_button", text="Camera Menu")
+        col.prop(prefs.settings, "show_list_button", text="Camera List")
         col.prop(prefs.settings, "show_add_button", text="Add Camera")
 
         body.prop(prefs.settings, "master_alpha", text="Opacity")

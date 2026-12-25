@@ -53,6 +53,12 @@ ICON_SIZE = 16
 
 PLUS_BUTTON_SIZE = 20
 
+# The down-arrow chevron fills half of its PNG's width, so the drawn canvas
+# is twice the chevron's visual width; the arrow keeps a small right-edge
+# padding, like the menu buttons in the Node Marks overlay.
+ARROW_CANVAS_RATIO = 2.0
+FILTER_ARROW_PADDING = 2
+
 ADD_BUTTON_LABEL = "Add Camera"
 LABEL_PADDING = 6
 LABEL_ICON_GAP = 5
@@ -106,9 +112,12 @@ class GridLayout:
     plus_button_pressed: bool
     list_button_hovered: bool
     list_button_pressed: bool
+    filter_button_hovered: bool
+    filter_button_pressed: bool
     show_camera_buttons: bool
     show_list_button: bool
     show_add_button: bool
+    show_filter_button: bool
     master_alpha: float
     collection_bar_h: float
     collection_card_gap: float
@@ -474,6 +483,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     button_count = int(prefs.settings.show_list_button) + int(prefs.settings.show_add_button)
     show_camera_buttons = prefs.settings.show_camera_buttons
     camera_buttons_visible = show_camera_buttons and total_cameras >= 1
+    show_filter_button = prefs.settings.show_filter_button
+    # The filter button anchors before the switcher, so its slot reserves
+    # width on the left of the grid block.
+    filter_extent = (_filter_button_width(scale) + PLUS_BUTTON_GAP * scale) if show_filter_button else 0.0
 
     # Size the fit check against what is actually drawn: a tile row when the
     # camera buttons are shown, otherwise the action button row.
@@ -491,7 +504,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     tile_height = row_pitch - row_gap + single_card_offset if camera_buttons_visible else 0.0
     button_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
     min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + max(tile_height, button_height) + info_reserve
-    min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + content_width
+    min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + filter_extent + content_width
     if region.height < min_region_height or region.width < min_region_width:
         return None
 
@@ -509,6 +522,9 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     # the region center only when it would clip a bound (see _edge_center),
     # reducing the column count only when it cannot fit even shifted.
     max_available_width = max(0.0, right_bound - left_bound)
+
+    if show_filter_button and camera_buttons_visible:
+        max_available_width = max(0.0, max_available_width - filter_extent)
 
     if button_count:
         # Reserve room for the buttons on the right of the grid, past the
@@ -602,13 +618,17 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
 
     match prefs.settings.alignment:
         case "LEFT":
-            origin_x = round(left_bound)
+            origin_x = round(left_bound + filter_extent)
         case "RIGHT":
             origin_x = round(right_bound - grid_width - button_extent)
         case _:
-            # Center the grid and the add button as one unit on the right, so
-            # the button never flips sides when the panel shifts against a bound.
-            origin_x = round(_edge_center(region.width / 2.0, grid_width + button_extent, left_bound, right_bound))
+            # Center the filter button, the grid, and the action buttons as one
+            # unit, so the buttons never flip sides when the panel shifts
+            # against a bound.
+            origin_x = round(
+                _edge_center(region.width / 2.0, filter_extent + grid_width + button_extent, left_bound, right_bound)
+                + filter_extent
+            )
 
     return GridLayout(
         cameras=cameras,
@@ -649,9 +669,12 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         plus_button_pressed=state.plus_button_pressed,
         list_button_hovered=state.list_button_hovered,
         list_button_pressed=state.list_button_pressed,
+        filter_button_hovered=state.filter_button_hovered,
+        filter_button_pressed=state.filter_button_pressed,
         show_camera_buttons=show_camera_buttons,
         show_list_button=prefs.settings.show_list_button,
         show_add_button=prefs.settings.show_add_button,
+        show_filter_button=show_filter_button,
         master_alpha=prefs.settings.master_alpha,
         collection_bar_h=collection_bar_h,
         collection_card_gap=collection_card_gap,
@@ -806,6 +829,34 @@ def _get_list_button_rect(layout: GridLayout) -> tuple[float, float, float, floa
     return _get_button_rects(layout)[0]
 
 
+def _get_filter_button_rect(layout: GridLayout) -> tuple[float, float, float, float] | None:
+    """Return (x, y, w, h) of the filter button, or None when it is hidden.
+
+    The button anchors before the switcher, left of the grid block, and shares
+    the block's vertical center with the action buttons.
+    """
+    if not layout.show_filter_button:
+        return None
+    height = PLUS_BUTTON_SIZE * layout.scale
+    gap = PLUS_BUTTON_GAP * layout.scale
+    width = _filter_button_width(layout.scale)
+    grid_height = layout.height_for_rows(layout.visible_rows)
+    x = layout.origin_x - gap - width
+    y = layout.origin_y + layout.grid_offset_y + (grid_height - height) / 2.0
+    return (round(x), round(y), width, height)
+
+
+def _filter_button_width(scale: float) -> float:
+    """Return the filter button width: the button square plus the arrow tail slot.
+
+    The glyph centers inside the button square and the arrow sits flush
+    against it, so only the button's right edge keeps its padding, like the
+    icon menu buttons in the Node Marks overlay.
+    """
+    chevron = ICON_SIZE * scale / ARROW_CANVAS_RATIO
+    return PLUS_BUTTON_SIZE * scale + FILTER_ARROW_PADDING * scale + chevron
+
+
 def _is_mouse_in_plus_button(layout: GridLayout, mx: float, my: float) -> bool:
     """Return True if the mouse is over the plus button."""
     rect = _get_plus_button_rect(layout)
@@ -818,6 +869,15 @@ def _is_mouse_in_plus_button(layout: GridLayout, mx: float, my: float) -> bool:
 def _is_mouse_in_list_button(layout: GridLayout, mx: float, my: float) -> bool:
     """Return True if the mouse is over the camera list button."""
     rect = _get_list_button_rect(layout)
+    if rect is None:
+        return False
+    x, y, w, h = rect
+    return x <= mx <= x + w and y <= my <= y + h
+
+
+def _is_mouse_in_filter_button(layout: GridLayout, mx: float, my: float) -> bool:
+    """Return True if the mouse is over the filter button."""
+    rect = _get_filter_button_rect(layout)
     if rect is None:
         return False
     x, y, w, h = rect

@@ -18,9 +18,11 @@ from .gpu_draw import (
 )
 from .grid_layout import (
     ADD_BUTTON_LABEL,
+    ARROW_CANVAS_RATIO,
     BADGE_FONT_ID,
     COLLECTION_FONT_SIZE,
     COLLECTION_ICON_GAP,
+    FILTER_ARROW_PADDING,
     FONT_ID,
     FONT_SIZE,
     HORIZONTAL_PADDING,
@@ -35,6 +37,7 @@ from .grid_layout import (
     GridLayout,
     _camera_collection_name,
     _compute_grid_layout,
+    _get_filter_button_rect,
     _get_list_button_rect,
     _get_plus_button_rect,
     _get_scrollbar_layout,
@@ -56,7 +59,7 @@ def _panel_horizontal_bounds(layout: GridLayout) -> tuple[float, float]:
     bg_margin = PANEL_PADDING * layout.scale
     g_left = layout.origin_x - bg_margin
     g_right = layout.origin_x + layout.grid_width + bg_margin
-    for rect in (_get_list_button_rect(layout), _get_plus_button_rect(layout)):
+    for rect in (_get_filter_button_rect(layout), _get_list_button_rect(layout), _get_plus_button_rect(layout)):
         if rect:
             bx, _, bw, _ = rect
             g_left = min(g_left, bx - bg_margin)
@@ -68,7 +71,7 @@ def _panel_top_y(layout: GridLayout) -> float:
     """Return the panel's top edge, wrapping the buttons."""
     bg_margin = PANEL_PADDING * layout.scale
     g_top = layout.origin_y + layout.grid_offset_y + layout.height_for_rows(layout.visible_rows) + bg_margin
-    for rect in (_get_list_button_rect(layout), _get_plus_button_rect(layout)):
+    for rect in (_get_filter_button_rect(layout), _get_list_button_rect(layout), _get_plus_button_rect(layout)):
         if rect:
             _, by, _, bh = rect
             g_top = max(g_top, by + bh + bg_margin)
@@ -76,7 +79,9 @@ def _panel_top_y(layout: GridLayout) -> float:
 
 
 def _draw_background_panel(layout: GridLayout, colors: dict):
-    if not layout.show_camera_buttons and not (_get_list_button_rect(layout) or _get_plus_button_rect(layout)):
+    if not layout.show_camera_buttons and not (
+        _get_filter_button_rect(layout) or _get_list_button_rect(layout) or _get_plus_button_rect(layout)
+    ):
         return
     bg_margin = PANEL_PADDING * layout.scale
     g_left, g_right = _panel_horizontal_bounds(layout)
@@ -553,6 +558,55 @@ def _draw_list_button(layout: GridLayout, colors: dict):
     )
 
 
+def _draw_filter_button(layout: GridLayout, colors: dict):
+    """Draw the filter button that opens the camera filter menu."""
+    rect = _get_filter_button_rect(layout)
+    if rect is None:
+        return
+
+    x, y, w, h = rect
+    radius = layout.radius
+
+    # Menu palette, like the list button: brighten the fill while hovered.
+    base = colors["menu_default"]
+    if layout.filter_button_pressed:
+        fill = colors["menu_picked"]
+        icon_color = colors["menu_text_selected"]
+    else:
+        icon_color = colors["menu_text"]
+        if layout.filter_button_hovered:
+            fill = (base[0] * 1.15, base[1] * 1.15, base[2] * 1.15, base[3])
+        else:
+            fill = base
+
+    _draw_button_chrome(x, y, w, h, radius, fill, layout.scale, layout.master_alpha, colors["menu_border"])
+
+    # Node-marks style menu button: the glyph keeps its square at the left
+    # while the down arrow sits flush against it at the right edge.
+    icon_size = round(ICON_SIZE * layout.scale)
+    chevron_w = max(1, round(icon_size / ARROW_CANVAS_RATIO))
+    padding = max(1, round(FILTER_ARROW_PADDING * layout.scale))
+    square_w = w - padding - chevron_w
+    _draw_icon(
+        "filter",
+        x + (square_w - icon_size) / 2,
+        y + (h - icon_size) / 2,
+        icon_size,
+        layout.master_alpha,
+        color=icon_color,
+    )
+    center_x = x + w - padding - chevron_w / 2
+    center_y = y + h / 2
+    _draw_icon(
+        "downarrow",
+        center_x - icon_size / 2,
+        center_y - icon_size / 2,
+        icon_size,
+        layout.master_alpha,
+        color=icon_color,
+    )
+
+
 def _truncate_text_end(font_id: int, text: str, max_width: float) -> str:
     """Return *text* shortened with an end ellipsis to fit *max_width*."""
     if blf.dimensions(font_id, text)[0] <= max_width:
@@ -893,6 +947,7 @@ def _draw_grid():
     _draw_background_panel(layout, colors)
     _draw_camera_tiles(layout, colors, prefs, active_scene)
     _draw_scrollbar(layout, colors)
+    _draw_filter_button(layout, colors)
     _draw_list_button(layout, colors)
     _draw_plus_button(layout, colors)
     if _has_info_content(prefs):

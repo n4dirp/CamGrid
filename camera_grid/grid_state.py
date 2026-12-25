@@ -31,6 +31,8 @@ class AreaGridState:
     plus_button_pressed: bool = False
     list_button_hovered: bool = False
     list_button_pressed: bool = False
+    filter_button_hovered: bool = False
+    filter_button_pressed: bool = False
     enabled: bool = True
 
 

@@ -18,6 +18,7 @@ from .grid_layout import (
     _compute_grid_layout,
     _get_scrollbar_layout,
     _get_tile_at_mouse,
+    _is_mouse_in_filter_button,
     _is_mouse_in_grid,
     _is_mouse_in_list_button,
     _is_mouse_in_plus_button,
@@ -25,7 +26,7 @@ from .grid_layout import (
 from .grid_preview import ThumbnailManager, _depsgraph_update_post_handler, refresh_thumbnail_cache
 from .grid_state import AreaGridState, GridState, _DragState, _ensure_area_states
 from .helpers import _get_header_heights, _get_left_right_overlap, _get_ui_scale, redraw_ui
-from .menus import _apply_switch_action, _open_camera_list_menu, _set_active_camera
+from .menus import _apply_switch_action, _open_camera_list_menu, _open_filter_menu, _set_active_camera
 from .menus import classes as menu_classes
 
 logger = logging.getLogger(__package__)
@@ -401,9 +402,14 @@ class CAMGRID_OT_interactive_grid(Operator):
                 GridState.drag_last_tile = -1
             if event.type == "MOUSEMOVE" or event.value == "RELEASE":
                 for area_state in GridState.areas.values():
-                    if area_state.plus_button_pressed or area_state.list_button_pressed:
+                    if (
+                        area_state.plus_button_pressed
+                        or area_state.list_button_pressed
+                        or area_state.filter_button_pressed
+                    ):
                         area_state.plus_button_pressed = False
                         area_state.list_button_pressed = False
+                        area_state.filter_button_pressed = False
                         redraw_ui("VIEW_3D", area_pointer=area_state.target_area_pointer)
             return {"PASS_THROUGH"}
 
@@ -487,6 +493,7 @@ class CAMGRID_OT_interactive_grid(Operator):
             # Track button hover state
             plus_hovered = _is_mouse_in_plus_button(layout, mx, my)
             list_hovered = _is_mouse_in_list_button(layout, mx, my)
+            filter_hovered = _is_mouse_in_filter_button(layout, mx, my)
 
             needs_redraw = False
             if in_grid != state.mouse_in_grid:
@@ -509,12 +516,19 @@ class CAMGRID_OT_interactive_grid(Operator):
                 state.list_button_hovered = list_hovered
                 needs_redraw = True
 
+            if filter_hovered != state.filter_button_hovered:
+                state.filter_button_hovered = filter_hovered
+                needs_redraw = True
+
             # A press stays visual only while the cursor remains over its button.
             if state.plus_button_pressed and not plus_hovered:
                 state.plus_button_pressed = False
                 needs_redraw = True
             if state.list_button_pressed and not list_hovered:
                 state.list_button_pressed = False
+                needs_redraw = True
+            if state.filter_button_pressed and not filter_hovered:
+                state.filter_button_pressed = False
                 needs_redraw = True
 
             if needs_redraw:
@@ -525,15 +539,19 @@ class CAMGRID_OT_interactive_grid(Operator):
             or state.scrollbar_hovered
             or state.plus_button_hovered
             or state.list_button_hovered
+            or state.filter_button_hovered
             or state.plus_button_pressed
             or state.list_button_pressed
+            or state.filter_button_pressed
         ):
             state.mouse_in_grid = False
             state.hovered_tile = None
             state.plus_button_hovered = False
             state.list_button_hovered = False
+            state.filter_button_hovered = False
             state.plus_button_pressed = False
             state.list_button_pressed = False
+            state.filter_button_pressed = False
             if GridState.drag_state != _DragState.SCROLLBAR_DRAGGING:
                 state.scrollbar_hovered = False
             redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
@@ -648,6 +666,11 @@ class CAMGRID_OT_interactive_grid(Operator):
             return {"RUNNING_MODAL"}
 
         # Check button presses: mark pressed; the actions run on release.
+        if _is_mouse_in_filter_button(layout, mx, my):
+            state.filter_button_pressed = True
+            redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
+            return {"RUNNING_MODAL"}
+
         if _is_mouse_in_list_button(layout, mx, my):
             state.list_button_pressed = True
             redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
@@ -665,6 +688,15 @@ class CAMGRID_OT_interactive_grid(Operator):
     def _handle_mouse_release(
         self, context: Context, event: Event, event_type: str, state: AreaGridState, area, region, mx: float, my: float
     ):
+        # Execute the filter button action on release while still over the button.
+        if state.filter_button_pressed:
+            state.filter_button_pressed = False
+            layout = _compute_grid_layout(context, area=area, region=region)
+            if layout and _is_mouse_in_filter_button(layout, mx, my):
+                _open_filter_menu(context, area, region)
+            redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
+            return {"RUNNING_MODAL"}
+
         # Execute the list button action on release while still over the button.
         if state.list_button_pressed:
             state.list_button_pressed = False
