@@ -71,7 +71,7 @@ class AddonLogFormatter(logging.Formatter):
         return f"{timestamp}  {short_name:<16} | {record.getMessage()}"
 
 
-def _update_display_mode(self, context):
+def _update_preview_cache(self, context):
     if self.display_mode == "THUMBNAILS":
         viewport_grid.refresh_thumbnail_cache()
     else:
@@ -112,7 +112,7 @@ class CAMGRID_PG_settings(PropertyGroup):
             ("THUMBNAILS", "Thumbnails", "Show camera viewport preview thumbnails", "IMGDISPLAY", 2),
         ],
         default="TILES",
-        update=_update_display_mode,
+        update=_update_preview_cache,
     )
     alignment: EnumProperty(
         name="Grid Alignment",
@@ -174,7 +174,22 @@ class CAMGRID_PG_settings(PropertyGroup):
         name="Disable Overlays",
         description="Temporarily disable viewport overlays while rendering preview thumbnails",
         default=True,
-        update=_update_display_mode,
+        update=_update_preview_cache,
+    )
+    preview_overlay_resolution: FloatProperty(
+        name="Overlay Resolution",
+        description=(
+            "Render previews at a higher resolution so viewport overlay elements appear smaller; "
+            "only used when overlays are not hidden"
+        ),
+        default=200.0,
+        min=100.0,
+        max=800.0,
+        soft_min=100.0,
+        soft_max=400.0,
+        precision=0,
+        subtype="PERCENTAGE",
+        update=_update_preview_cache,
     )
     show_preview_names: BoolProperty(
         name="Show Names",
@@ -261,7 +276,7 @@ class CAMGRID_PG_settings(PropertyGroup):
         description="Viewport shading types allowed to trigger preview auto-refresh",
         items=[
             ("ALWAYS", "Always", "Refresh previews regardless of viewport shading"),
-            ("SKIP_RENDERED", "Skip Rendered", "Skip auto-refresh when all grid viewports use Rendered shading"),
+            ("SKIP_RENDERED", "Skip Rendered Mode", "Skip auto-refresh when all grid viewports use Rendered shading"),
         ],
         default="SKIP_RENDERED",
     )

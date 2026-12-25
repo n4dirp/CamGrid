@@ -55,7 +55,7 @@ def draw_display_options_section(layout, prefs):
 
         col = body.column()
         col.label(text="Display Mode")
-        col.prop(prefs.settings, "display_mode", text="Mode", expand=True)
+        col.prop(prefs.settings, "display_mode", text="")
 
         col = body.column()
         col.label(text="Options")
@@ -77,11 +77,11 @@ def draw_display_options_section(layout, prefs):
             body.prop(prefs.settings, "tile_size", text="Max Width")
 
         if prefs.settings.display_mode == "THUMBNAILS":
-            grid = body.grid_flow(columns=2, row_major=False, align=True)
+            grid = body.grid_flow(columns=2, row_major=True, align=True)
             grid.prop(prefs.settings, "show_preview_names", text="Camera Name")
-            grid.prop(prefs.settings, "show_status_icons", text="Status Icons")
-            grid.prop(prefs.settings, "use_hide_overlays_in_preview", text="Hide Overlays")
             grid.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
+            grid.prop(prefs.settings, "use_hide_overlays_in_preview", text="Hide Overlays")
+            grid.prop(prefs.settings, "show_status_icons", text="Status Icons")
 
             col = body.column()
             col.label(text="Auto-Refresh Thumbnails")
@@ -90,6 +90,9 @@ def draw_display_options_section(layout, prefs):
             sub = row.row(align=True)
             sub.active = prefs.settings.use_preview_auto_refresh
             sub.prop(prefs.settings, "auto_refresh_shading_mode", text="")
+
+            if not prefs.settings.use_hide_overlays_in_preview:
+                body.prop(prefs.settings, "preview_overlay_resolution", text="Resolution")
 
         elif prefs.settings.display_mode == "TILES":
             row = body.row()

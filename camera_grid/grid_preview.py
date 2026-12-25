@@ -12,6 +12,9 @@ from .helpers import _get_ui_scale, redraw_ui
 
 logger = logging.getLogger(__package__)
 
+# Safety cap on the offscreen render size so high-resolution previews cannot allocate huge GPU buffers.
+MAX_PREVIEW_RENDER_SIDE = 8192
+
 
 class ThumbnailManager:
     """Encapsulates offscreen rendering, caching, and state restoration."""
@@ -56,7 +59,7 @@ class ThumbnailManager:
         cls.render_elapsed_ms = 0.0
         cls.prefer_non_rendered = False
 
-        cls._restore_viewport()
+        cls._restore_render_area_shading()
 
         cls.original_shading_type = None
         cls.original_show_overlays = None
@@ -112,17 +115,6 @@ class ThumbnailManager:
                         pass
             cls.original_shading_type = None
             cls.original_show_overlays = None
-
-    @classmethod
-    def _restore_viewport(cls):
-        context = bpy.context
-        for area_ptr in list(GridState.areas.keys()):
-            target_area = next(
-                (a for w in context.window_manager.windows for a in w.screen.areas if a.as_pointer() == area_ptr),
-                None,
-            )
-            space_view3d = target_area.spaces.active if target_area and target_area.type == "VIEW_3D" else None
-            cls.cleanup_shading(space_view3d)
 
     @classmethod
     def _restore_render_area_shading(cls):
@@ -246,7 +238,7 @@ def _depsgraph_update_post_handler(scene, depsgraph):
 
 def _process_thumbnail_queue():
     if not ThumbnailManager.pending:
-        ThumbnailManager._restore_viewport()
+        ThumbnailManager._restore_render_area_shading()
         ThumbnailManager.render_timer_active = False
         ThumbnailManager.prefer_non_rendered = False
         return None
@@ -259,7 +251,11 @@ def _process_thumbnail_queue():
         ThumbnailManager.prefer_non_rendered = False
         return None
     target_area, state, region, layout = found
-    ThumbnailManager.active_render_area = target_area.as_pointer()
+    target_ptr = target_area.as_pointer()
+    if ThumbnailManager.active_render_area is not None and ThumbnailManager.active_render_area != target_ptr:
+        # The previous render area may still hold modified shading.
+        ThumbnailManager._restore_render_area_shading()
+    ThumbnailManager.active_render_area = target_ptr
 
     space_view3d = target_area.spaces.active
     if not space_view3d or not layout:
@@ -380,6 +376,9 @@ def _render_thumbnail(cam, scene, depsgraph, space_view3d, region, tw, th):
             (r.resolution_x * r.pixel_aspect_x) / (r.resolution_y * r.pixel_aspect_y) if r.resolution_y > 0 else 1.0
         )
         max_side = int(prefs.settings.preview_size * scale)
+        if not prefs.settings.use_hide_overlays_in_preview:
+            max_side = int(max_side * (prefs.settings.preview_overlay_resolution / 100.0))
+        max_side = min(max_side, MAX_PREVIEW_RENDER_SIDE)
         render_w, render_h = (
             (max_side, max(1, round(max_side / aspect)))
             if aspect >= 1.0

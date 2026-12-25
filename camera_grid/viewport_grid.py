@@ -867,12 +867,22 @@ class CAMGRID_OT_rename_camera(Operator):
 
     def invoke(self, context: Context, _event: Event):
         """Pre-fill the dialog with the camera's object and data names and open it."""
+        global _rename_camera_target
         cam = _rename_camera_target
         if cam is None:
             return {"CANCELLED"}
-        self.new_name = cam.name
-        self.new_data_name = cam.data.name if cam.data else ""
+        try:
+            self.new_name = cam.name
+            self.new_data_name = cam.data.name if cam.data else ""
+        except ReferenceError:
+            _rename_camera_target = None
+            return {"CANCELLED"}
         return context.window_manager.invoke_props_dialog(self)
+
+    def cancel(self, context: Context) -> None:
+        """Clear the rename target when the dialog is dismissed without confirming."""
+        global _rename_camera_target
+        _rename_camera_target = None
 
     def draw(self, context: Context) -> None:
         """Draw the object and data name fields; the dialog's OK button runs execute."""
@@ -887,14 +897,19 @@ class CAMGRID_OT_rename_camera(Operator):
         global _rename_camera_target
         cam = _rename_camera_target
         _rename_camera_target = None
-        if cam is None or cam.data is None:
+        if cam is None:
             return {"CANCELLED"}
-        name = self.new_name.strip()
-        data_name = self.new_data_name.strip()
-        if not name or not data_name:
+        try:
+            if cam.data is None:
+                return {"CANCELLED"}
+            name = self.new_name.strip()
+            data_name = self.new_data_name.strip()
+            if not name or not data_name:
+                return {"CANCELLED"}
+            cam.name = name
+            cam.data.name = data_name
+        except ReferenceError:
             return {"CANCELLED"}
-        cam.name = name
-        cam.data.name = data_name
         redraw_ui("VIEW_3D")
         return {"FINISHED"}
 
