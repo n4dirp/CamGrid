@@ -22,7 +22,7 @@ class AreaGridState:
 
     target_area_pointer: int
     target_region_pointer: int
-    current_start_row: int = -1
+    scroll_px: float = -1.0
     last_active_index: int = -1
     mouse_in_grid: bool = False
     hovered_tile: int | None = None
@@ -50,6 +50,7 @@ class GridState:
     drag_last_tile: int = -1
     drag_last_scroll_time: float = 0.0
     drag_select_value: bool = False
+    drag_scroll_grab: float = 0.0
 
     @classmethod
     def reset(cls, *, clear_areas: bool = True):
@@ -66,6 +67,7 @@ class GridState:
         cls.drag_last_tile = -1
         cls.drag_last_scroll_time = 0.0
         cls.drag_select_value = False
+        cls.drag_scroll_grab = 0.0
 
 
 def _show_by_default() -> bool:

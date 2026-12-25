@@ -237,6 +237,46 @@ def _release_shaders() -> None:
     _TEXTURE_SHADER = None
 
 
+# ------------------------------------------------------------------------
+#    Scissor Clipping
+# ------------------------------------------------------------------------
+
+
+def _setup_scissor(x: float, y: float, w: float, h: float) -> bool:
+    """Enable the scissor test clipping draws to the rect at *x, y, w, h*.
+
+    Return True while clipping is active. Set the rect before enabling the
+    test: scissor_set marks the framebuffer dirty, so the rect write has to
+    land before the test toggle for the state flush to reach the driver
+    (Blender bugs #113310 / #139646). A degenerate rect or a backend without
+    the scissor state leaves the test alone and reports no clipping.
+    """
+    if w <= 2.0 or h <= 2.0:
+        return False
+    try:
+        gpu.state.scissor_set(int(x), int(y), int(w), int(h))
+        gpu.state.scissor_test_set(True)
+    except Exception:
+        return False
+    return True
+
+
+def _teardown_scissor(clipped: bool) -> None:
+    """Disable the scissor test after `_setup_scissor` clipped the content.
+
+    Blender exposes no scissor test query, so teardown restores the full
+    viewport rect instead of a saved one; the rect write again precedes the
+    toggle so the flush reaches the driver.
+    """
+    if not clipped:
+        return
+    try:
+        gpu.state.scissor_set(0, 0, 65535, 65535)
+        gpu.state.scissor_test_set(False)
+    except Exception:
+        pass
+
+
 def _theme_rgba(path: str, default: tuple[float, ...]):
     """Fetch a theme color via _theme, guaranteeing a 4-element RGBA tuple."""
     result = _theme(path, default)

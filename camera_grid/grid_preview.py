@@ -498,10 +498,10 @@ def _queue_missing_thumbnails(layout: GridLayout, prefs, active_scene):
     if missing_visible:
         if not _can_generate_previews(prefs):
             return
-        p_start_idx = max(0, layout.start_row - prefs.settings.preview_precache_rows) * layout.columns
+        p_start_idx = max(0, layout.first_visible_row - prefs.settings.preview_precache_rows) * layout.columns
         p_end_idx = min(
             len(layout.cameras),
-            (layout.start_row + layout.visible_rows + prefs.settings.preview_precache_rows) * layout.columns,
+            (layout.first_visible_row + layout.visible_rows + prefs.settings.preview_precache_rows) * layout.columns,
         )
 
         candidates = list(range(layout.start_index, layout.end_index)) + [

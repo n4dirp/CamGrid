@@ -82,7 +82,10 @@ class GridLayout:
     columns: int
     start_index: int
     end_index: int
-    start_row: int
+    first_visible_row: int
+    scroll_px: float
+    scroll_frac: float
+    scroll_max_px: float
     origin_x: float
     origin_y: float
     tw: float
@@ -136,6 +139,16 @@ class GridLayout:
         """Return the distance from the grid origin to the bottom tile row."""
         return self.collection_card_gap + self.collection_bar_h
 
+    @property
+    def content_bottom(self) -> float:
+        """Return the y of the scrollable content area's bottom edge."""
+        return self.origin_y + self.grid_offset_y
+
+    @property
+    def content_top(self) -> float:
+        """Return the y of the scrollable content area's top edge."""
+        return self.content_bottom + self.height_for_rows(self.effective_max_rows)
+
     def height_for_rows(self, rows: int) -> float:
         """Return the height of *rows* tile rows, including any collection card below them."""
         if rows <= 0:
@@ -148,12 +161,19 @@ class GridLayout:
             return self.tile_widths[index]
         return self.tw
 
-    def tile_bottom_offset(self, visible_row: int) -> float:
-        """Return the offset from the grid origin to the bottom of a visible row.
+    def row_bottom_y(self, row: int) -> float:
+        """Return the y of the bottom edge of the tile row at *row* in the camera list.
 
-        *visible_row* counts from the top of the visible window, starting at zero.
+        The result carries the sub-row scroll fraction, so a partially
+        scrolled row sits between its slot edges and the content area clips it.
         """
-        return self.bar_offset + (self.visible_rows - 1 - visible_row) * self.row_pitch
+        return (
+            self.origin_y
+            + self.grid_offset_y
+            + self.bar_offset
+            + (self.visible_rows - 1 - (row - self.first_visible_row)) * self.row_pitch
+            + self.scroll_frac
+        )
 
 
 @dataclass(slots=True, kw_only=True)
@@ -168,7 +188,7 @@ class ScrollbarLayout:
     thumb_h: float
     hit_left: float
     hit_right: float
-    max_scroll: int
+    scroll_max_px: float
 
 
 # ------------------------------------------------------------------------
@@ -272,26 +292,28 @@ def _update_scroll_to_active(
     active_index: int,
     columns: int,
     effective_max_rows: int,
-    max_scroll: int,
+    max_scroll_px: float,
+    row_pitch: float,
 ) -> None:
-    """Advance the grid scroll so the active camera's row stays visible."""
+    """Advance the pixel scroll so the active camera's row stays visible."""
     if active_index >= 0:
         active_row = active_index // columns
         if active_index != state.last_active_index:
-            if state.current_start_row == -1:
-                state.current_start_row = max(0, active_row - effective_max_rows // 2)
+            if state.scroll_px < 0.0:
+                state.scroll_px = max(0.0, (active_row - effective_max_rows // 2) * row_pitch)
             else:
-                if active_row < state.current_start_row:
-                    state.current_start_row = active_row
-                elif active_row >= state.current_start_row + effective_max_rows:
-                    state.current_start_row = active_row - effective_max_rows + 1
+                scroll_row = state.scroll_px / row_pitch
+                if active_row < scroll_row:
+                    state.scroll_px = active_row * row_pitch
+                elif active_row >= scroll_row + effective_max_rows:
+                    state.scroll_px = (active_row - effective_max_rows + 1) * row_pitch
         state.last_active_index = active_index
     else:
-        if state.current_start_row == -1:
-            state.current_start_row = 0
+        if state.scroll_px < 0.0:
+            state.scroll_px = 0.0
         state.last_active_index = -1
 
-    state.current_start_row = max(0, min(state.current_start_row, max_scroll))
+    state.scroll_px = max(0.0, min(state.scroll_px, max_scroll_px))
 
 
 def _camera_collection_name(cam: bpy.types.Object) -> str:
@@ -577,13 +599,18 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     active_index = cameras.index(active_camera) if active_camera in cameras else -1
 
     total_rows = (total_cameras + columns - 1) // columns
-    max_scroll = max(0, total_rows - effective_max_rows)
+    max_scroll_px = max(0.0, (total_rows - effective_max_rows) * row_pitch)
 
-    _update_scroll_to_active(state, active_index, columns, effective_max_rows, max_scroll)
-    start_row = state.current_start_row
+    _update_scroll_to_active(state, active_index, columns, effective_max_rows, max_scroll_px, row_pitch)
+    scroll_px = state.scroll_px
+    first_visible_row = int(scroll_px // row_pitch)
+    scroll_frac = scroll_px - first_visible_row * row_pitch
+    # A scrolled row peeks into the content area from below, so the drawn range
+    # spans one extra row while a fraction of a row is scrolled.
+    last_visible_row = min(total_rows, first_visible_row + effective_max_rows + (1 if scroll_frac > 0.0 else 0))
 
-    start_index = start_row * columns
-    end_index = min(total_cameras, start_index + effective_max_rows * columns)
+    start_index = first_visible_row * columns
+    end_index = min(total_cameras, last_visible_row * columns)
     group_gap = GROUP_TILE_GAP * scale
     width_names = collection_names_all if collection_bar_h else [""] * total_cameras
     tile_offsets = _visible_tile_offsets(
@@ -593,7 +620,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         tile_widths, width_names, columns, total_cameras, gap, group_gap, bool(collection_bar_h)
     )
 
-    visible_rows = min(effective_max_rows, total_rows - start_row)
+    visible_rows = min(effective_max_rows, total_rows)
     if not show_camera_buttons:
         start_index = end_index = 0
         visible_rows = 0
@@ -651,7 +678,10 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         columns=columns,
         start_index=start_index,
         end_index=end_index,
-        start_row=start_row,
+        first_visible_row=first_visible_row,
+        scroll_px=scroll_px,
+        scroll_frac=scroll_frac,
+        scroll_max_px=max_scroll_px,
         origin_x=origin_x,
         origin_y=bottom_margin,
         tw=tw,
@@ -714,9 +744,9 @@ def _get_scrollbar_layout(layout: GridLayout) -> ScrollbarLayout | None:
     visible_rows = layout.effective_max_rows
     thumb_ratio = visible_rows / layout.total_rows
     thumb_h = max(track_h * thumb_ratio, SCROLLBAR_MIN_THUMB * layout.scale)
-    max_scroll = layout.total_rows - visible_rows
+    scroll_max_px = layout.scroll_max_px
 
-    thumb_t = 1.0 - layout.start_row / max_scroll if max_scroll > 0 else 0.0
+    thumb_t = 1.0 - layout.scroll_px / scroll_max_px if scroll_max_px > 0 else 0.0
     thumb_y = track_bottom + (track_h - thumb_h) * thumb_t
 
     hit_width = 12 * layout.scale
@@ -731,7 +761,7 @@ def _get_scrollbar_layout(layout: GridLayout) -> ScrollbarLayout | None:
         thumb_h=thumb_h,
         hit_left=hit_left,
         hit_right=hit_right,
-        max_scroll=max_scroll,
+        scroll_max_px=scroll_max_px,
     )
 
 
@@ -741,12 +771,16 @@ def _get_scrollbar_layout(layout: GridLayout) -> ScrollbarLayout | None:
 
 
 def _get_tile_at_mouse(layout: GridLayout, mouse_x: float, mouse_y: float) -> int | None:
+    content_bottom = layout.content_bottom
+    content_top = layout.content_top
     for i in range(layout.start_index, layout.end_index):
-        drawn_row = (i // layout.columns) - layout.start_row
         box_x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
-        box_y = layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset(drawn_row)
+        # Clamp to the content area so a half-scrolled row only responds in its
+        # visible part.
+        box_y = max(layout.row_bottom_y(i // layout.columns), content_bottom)
+        box_top = min(box_y + layout.th, content_top)
 
-        if box_x <= mouse_x <= box_x + layout.tile_width(i) and box_y <= mouse_y <= box_y + layout.th:
+        if box_x <= mouse_x <= box_x + layout.tile_width(i) and box_y <= mouse_y <= box_top:
             return i
     return None
 

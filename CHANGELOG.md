@@ -21,6 +21,7 @@
 
 ### Changed
 - Center alignment now shifts the grid to fit the available viewport space instead of shrinking it when a toolbar or sidebar is open
+- The camera grid now scrolls by pixels instead of whole rows, so dragging the scrollbar glides smoothly and rows slide into view clipped at the panel edge instead of snapping row by row
 
 ### Removed
 - Removed the Always / Skip Rendered Mode option next to Auto Refresh; changed-camera previews now skip auto-refresh whenever every 3D Viewport uses Rendered shading

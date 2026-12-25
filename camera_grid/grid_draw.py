@@ -14,6 +14,8 @@ from .gpu_draw import (
     _draw_texture_2d_with_alpha,
     _get_theme_colors,
     _resolve_text_shadow,
+    _setup_scissor,
+    _teardown_scissor,
 )
 from .grid_layout import (
     ADD_BUTTON_LABEL,
@@ -121,11 +123,9 @@ def _draw_dot_tiles(layout: GridLayout, colors: dict):
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
         x = round(layout.origin_x + layout.tile_offsets[i - layout.start_index])
-        y = round(
-            layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset((i // layout.columns) - layout.start_row)
-        )
+        y = round(layout.row_bottom_y(i // layout.columns))
 
-        if y > layout.region.height or y + layout.th < 0:
+        if y > layout.content_top or y + layout.th < layout.content_bottom:
             continue
 
         selected = cam.select_get()
@@ -191,9 +191,9 @@ def _draw_label_tiles(layout: GridLayout, colors: dict, prefs):
         tile_w = layout.tile_width(i)
         max_t_w = tile_w - LABEL_TEXT_PADDING * layout.scale
         x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
-        y = layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset((i // layout.columns) - layout.start_row)
+        y = layout.row_bottom_y(i // layout.columns)
 
-        if y > layout.region.height or y + layout.th < 0:
+        if y > layout.content_top or y + layout.th < layout.content_bottom:
             continue
 
         selected = cam.select_get()
@@ -316,9 +316,9 @@ def _draw_thumbnail_tiles(layout: GridLayout, colors: dict, prefs, active_scene)
     for i in range(layout.start_index, layout.end_index):
         cam = layout.cameras[i]
         x = layout.origin_x + layout.tile_offsets[i - layout.start_index]
-        y = layout.origin_y + layout.grid_offset_y + layout.tile_bottom_offset((i // layout.columns) - layout.start_row)
+        y = layout.row_bottom_y(i // layout.columns)
 
-        if y > layout.region.height or y + layout.th < 0:
+        if y > layout.content_top or y + layout.th < layout.content_bottom:
             continue
 
         selected = cam.select_get()
@@ -688,11 +688,7 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
             first_offset = layout.tile_offsets[first_i - layout.start_index]
             first_x = layout.origin_x + first_offset
             card_w = layout.tile_offsets[last_i - layout.start_index] - first_offset + layout.tile_width(last_i)
-        tile_y = (
-            layout.origin_y
-            + layout.grid_offset_y
-            + layout.tile_bottom_offset((last_i // layout.columns) - layout.start_row)
-        )
+        tile_y = layout.row_bottom_y(last_i // layout.columns)
         card_y = tile_y - layout.collection_card_gap - bar_h
         card_color = neutral_color
         tag = _first_collection_tag(layout.cameras[first_i])
@@ -867,7 +863,18 @@ def _draw_grid():
     _queue_missing_thumbnails(layout, prefs, active_scene)
 
     _draw_background_panel(layout, colors)
+    # Scrolled rows cut off at the content band, like the NodeMap node list;
+    # an unscrolled grid has nothing to clip and keeps its tile shadows whole.
+    clipped = False
+    if layout.scroll_max_px > 0.0:
+        clipped = _setup_scissor(
+            layout.origin_x - 2 * layout.scale,
+            layout.content_bottom,
+            layout.grid_width + 4 * layout.scale,
+            layout.content_top - layout.content_bottom,
+        )
     _draw_camera_tiles(layout, colors, prefs, active_scene)
+    _teardown_scissor(clipped)
     _draw_scrollbar(layout, colors)
     _draw_filter_button(layout, colors)
     _draw_list_button(layout, colors)

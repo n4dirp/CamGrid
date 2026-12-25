@@ -463,13 +463,21 @@ class CAMGRID_OT_interactive_grid(Operator):
                 return {"PASS_THROUGH"}
 
     def _update_scrollbar_scroll(self, layout: GridLayout, sb: ScrollbarLayout, my: float, state: AreaGridState):
+        """Scroll the grid so the dragged scrollbar thumb tracks the cursor.
+
+        The scroll is a pixel offset, so the thumb glides continuously instead
+        of snapping to row boundaries; `GridState.drag_scroll_grab` holds the
+        cursor-to-thumb-edge distance captured at press, which keeps the grab
+        point stable.
+        """
         travel = sb.track_h - sb.thumb_h
         if travel <= 0:
             return
-        t = max(0.0, min(1.0, (my - sb.track_bottom - sb.thumb_h / 2) / travel))
-        new_row = round((1.0 - t) * sb.max_scroll)
-        if state.current_start_row != new_row:
-            state.current_start_row = new_row
+        thumb_y = my - GridState.drag_scroll_grab
+        t = max(0.0, min(1.0, (thumb_y - sb.track_bottom) / travel))
+        new_scroll = (1.0 - t) * sb.scroll_max_px
+        if state.scroll_px != new_scroll:
+            state.scroll_px = new_scroll
             redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
 
     def _handle_mousemove(
@@ -591,19 +599,17 @@ class CAMGRID_OT_interactive_grid(Operator):
             and layout
             and layout.total_rows > layout.visible_rows
         ):
-            bottom_edge = layout.origin_y + layout.grid_offset_y
-            top_edge = layout.origin_y + layout.grid_offset_y + layout.height_for_rows(layout.visible_rows)
             now = time.monotonic()
             if (
-                my < bottom_edge
-                and state.current_start_row < (layout.total_rows - layout.visible_rows)
+                my < layout.content_bottom
+                and state.scroll_px < layout.scroll_max_px
                 and now - GridState.drag_last_scroll_time > 0.12
             ):
-                state.current_start_row += 1
+                state.scroll_px = min(state.scroll_px + layout.row_pitch, layout.scroll_max_px)
                 GridState.drag_last_scroll_time = now
                 redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
-            elif my > top_edge and state.current_start_row > 0 and now - GridState.drag_last_scroll_time > 0.12:
-                state.current_start_row -= 1
+            elif my > layout.content_top and state.scroll_px > 0.0 and now - GridState.drag_last_scroll_time > 0.12:
+                state.scroll_px = max(state.scroll_px - layout.row_pitch, 0.0)
                 GridState.drag_last_scroll_time = now
                 redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
 
@@ -625,6 +631,11 @@ class CAMGRID_OT_interactive_grid(Operator):
                 and sb.track_bottom <= my <= sb.track_top
             ):
                 GridState.drag_state = _DragState.SCROLLBAR_DRAGGING
+                # Grab the thumb where the cursor holds it; a press on the bare
+                # track centers the thumb on the cursor as before.
+                GridState.drag_scroll_grab = (
+                    my - sb.thumb_y if sb.thumb_y <= my <= sb.thumb_y + sb.thumb_h else sb.thumb_h / 2.0
+                )
                 self._update_scrollbar_scroll(layout, sb, my, state)
                 return {"RUNNING_MODAL"}
 
@@ -766,16 +777,11 @@ class CAMGRID_OT_interactive_grid(Operator):
                 should_scroll = True
 
         if should_scroll:
-            if (max_scroll := layout.total_rows - layout.effective_max_rows) > 0:
-                old_row = state.current_start_row
-                state.current_start_row = max(
-                    0,
-                    min(
-                        old_row + (1 if event_type == "WHEELDOWNMOUSE" else -1),
-                        max_scroll,
-                    ),
-                )
-                if state.current_start_row != old_row:
+            if layout.scroll_max_px > 0.0:
+                old_scroll = state.scroll_px
+                step = layout.row_pitch if event_type == "WHEELDOWNMOUSE" else -layout.row_pitch
+                state.scroll_px = max(0.0, min(old_scroll + step, layout.scroll_max_px))
+                if state.scroll_px != old_scroll:
                     redraw_ui("VIEW_3D", area_pointer=state.target_area_pointer)
             return {"RUNNING_MODAL"}
 
