@@ -77,14 +77,16 @@ def draw_display_options_section(layout, prefs):
             body.prop(prefs.settings, "tile_size", text="Max Width")
 
         if prefs.settings.display_mode == "THUMBNAILS":
-            grid = body.grid_flow(columns=2, row_major=True, align=True)
+            col = body.column(align=True)
+            col.label(text="Objects")
+            grid = col.grid_flow(columns=2, row_major=True, align=True)
             grid.prop(prefs.settings, "show_preview_names", text="Camera Name")
             grid.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
             grid.prop(prefs.settings, "use_hide_overlays_in_preview", text="Hide Overlays")
             grid.prop(prefs.settings, "show_status_icons", text="Status Icons")
 
             col = body.column()
-            col.label(text="Auto-Refresh Thumbnails")
+            col.label(text="Auto-Refresh")
             row = col.row(align=True)
             row.prop(prefs.settings, "use_preview_auto_refresh", text="")
             sub = row.row(align=True)
@@ -95,9 +97,11 @@ def draw_display_options_section(layout, prefs):
                 body.prop(prefs.settings, "preview_overlay_resolution", text="Resolution")
 
         elif prefs.settings.display_mode == "TILES":
-            row = body.row()
-            row.prop(prefs.settings, "show_status_icons", text="Status Icons")
+            col = body.column(align=True)
+            col.label(text="Objects")
+            row = col.row()
             row.prop(prefs.settings, "show_collection_bar", text="Collection Bar")
+            row.prop(prefs.settings, "show_status_icons", text="Status Icons")
 
 
 def draw_footer_info_section(layout, prefs):
