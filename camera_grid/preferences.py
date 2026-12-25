@@ -297,6 +297,12 @@ class CAMGRID_PG_settings(PropertyGroup):
         default=True,
         update=_update_redraw,
     )
+    show_info_text: BoolProperty(
+        name="Show Info Text",
+        description="Show or hide the camera info text without deselecting each item",
+        default=True,
+        update=_update_redraw,
+    )
     show_camera_type: BoolProperty(
         name="Show Camera Type",
         description="Show the camera type (perspective, orthographic, or panoramic) in the info text",
@@ -345,6 +351,12 @@ class CAMGRID_PG_settings(PropertyGroup):
             ("TOP", "Top", "Show the info text above the panel"),
         ],
         default="BOTTOM",
+        update=_update_redraw,
+    )
+    footer_multiline: BoolProperty(
+        name="Multi-line",
+        description="Split the info text into one line per item instead of a single line",
+        default=False,
         update=_update_redraw,
     )
     switch_action: EnumProperty(

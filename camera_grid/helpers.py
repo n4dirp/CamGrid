@@ -255,6 +255,117 @@ def _camera_anim_flags(cam) -> tuple[bool, bool]:
         return anim_data, constraint
 
 
+def _build_info_parts(
+    settings,
+    scene: bpy.types.Scene,
+    active_camera: bpy.types.Object | None,
+    cameras: list[bpy.types.Object],
+    scroll_range: tuple[int, int] | None = None,
+) -> list[str]:
+    """Return the footer info text parts for the active camera and the camera list."""
+    parts: list[str] = []
+
+    if active_cam := active_camera:
+        data = active_cam.data
+        cam_type = getattr(data, "type", "PERSP")
+
+        if settings.show_active_camera_name:
+            parts.append(active_cam.name)
+
+        if settings.show_camera_type:
+            type_labels = {"PERSP": "Perspective", "ORTHO": "Orthographic", "PANO": "Panoramic"}
+            parts.append(f"Type: {type_labels.get(cam_type, cam_type)}")
+
+        if cam_type == "PERSP":
+            if settings.show_camera_lens:
+                lens = getattr(data, "lens", 0)
+                lens_unit = getattr(data, "lens_unit", "MILLIMETERS")
+                if lens_unit == "FOV":
+                    angle = getattr(data, "angle", 0)
+                    if angle > 0:
+                        parts.append(f"Lens: {math.degrees(angle):.1f}°")
+                elif lens > 0:
+                    parts.append(f"Lens: {int(lens)} mm")
+
+        if settings.show_camera_sensor:
+            sensor_w = getattr(data, "sensor_width", 0)
+            sensor_h = getattr(data, "sensor_height", 0)
+            sensor_fit = getattr(data, "sensor_fit", "AUTO")
+
+            if sensor_fit == "AUTO":
+                render = scene.render
+                aspect = (
+                    (render.resolution_x * render.pixel_aspect_x) / (render.resolution_y * render.pixel_aspect_y)
+                    if render.resolution_y > 0
+                    else 1.0
+                )
+                if sensor_w > 0 and sensor_h > 0:
+                    if aspect >= 1.0:
+                        parts.append(f"Sensor: {sensor_w:g} mm")
+                    else:
+                        parts.append(f"Sensor: {sensor_h:g} mm")
+                elif sensor_w > 0:
+                    parts.append(f"Sensor: {sensor_w:g} mm")
+            elif sensor_fit == "HORIZONTAL":
+                if sensor_w > 0:
+                    parts.append(f"Sensor: {sensor_w:g} mm")
+            elif sensor_fit == "VERTICAL":
+                if sensor_h > 0:
+                    parts.append(f"Sensor: {sensor_h:g} mm")
+
+            if settings.show_camera_depth_of_field:
+                dof = getattr(data, "dof", None)
+                if dof and getattr(dof, "use_dof", False):
+                    fstop = getattr(dof, "aperture_fstop", 0)
+                    if fstop > 0:
+                        if focus_obj := getattr(dof, "focus_object", None):
+                            focus_str = focus_obj.name
+                        else:
+                            focus_str = f"{getattr(dof, 'focus_distance', 0):g} m"
+                        parts.append(f"DoF: f/{fstop:g}, {focus_str}")
+        elif cam_type == "ORTHO":
+            if settings.show_camera_lens:
+                ortho_scale = getattr(data, "ortho_scale", None)
+                if ortho_scale:
+                    parts.append(f"Scale: {ortho_scale:.2f}")
+        elif cam_type == "PANO":
+            if settings.show_camera_lens:
+                lens = getattr(data, "lens", 0)
+                lens_unit = getattr(data, "lens_unit", "MILLIMETERS")
+                if lens_unit == "FOV":
+                    angle = getattr(data, "angle", 0)
+                    if angle > 0:
+                        parts.append(f"Lens: {math.degrees(angle):.1f}°")
+                elif lens > 0:
+                    parts.append(f"Lens: {int(lens)} mm")
+
+        if settings.show_camera_clip:
+            clip_start = getattr(data, "clip_start", 0)
+            clip_end = getattr(data, "clip_end", 0)
+            if clip_start > 0 and clip_end > 0:
+                parts.append(f"Clip: {clip_start:g}-{clip_end:g}")
+
+        if settings.show_camera_collection:
+            try:
+                collections = [coll.name for coll in getattr(active_cam, "users_collection", [])]
+            except (AttributeError, ReferenceError):
+                collections = []
+            if collections:
+                parts.append(f"Collection: {', '.join(collections)}")
+
+    if settings.show_camera_count:
+        n = len(cameras)
+        count_str = f"Cameras: {n}"
+        if scroll_range:
+            count_str = f"Cameras: {n} ({scroll_range[0]}/{scroll_range[1]})"
+        parts.append(count_str)
+
+        if sel_count := sum(1 for cam in cameras if cam.select_get()):
+            parts.append(f"Selected: {sel_count}")
+
+    return parts
+
+
 def _optimize_grid_columns(
     total_items: int,
     max_cols: int,

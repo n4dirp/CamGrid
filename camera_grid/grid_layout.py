@@ -8,6 +8,7 @@ from bpy.types import Context, Region
 
 from .grid_state import AreaGridState, GridState
 from .helpers import (
+    _build_info_parts,
     _camera_anim_flags,
     _edge_center,
     _get_asset_shelf_height,
@@ -50,6 +51,7 @@ FONT_ID = 0
 BADGE_FONT_ID = 0
 INFO_TEXT_OFFSET_Y = 23
 INFO_TEXT_TOP_GAP = 10
+INFO_LINE_GAP = 4
 ICON_SIZE = 16
 
 PLUS_BUTTON_SIZE = 20
@@ -99,6 +101,7 @@ class GridLayout:
     font_size: int
     info_offset_y: float
     footer_on_top: bool
+    footer_multiline: bool
     grid_offset_y: float
     grid_width: float
     grid_alignment: str
@@ -174,6 +177,8 @@ class ScrollbarLayout:
 
 
 def _has_info_content(prefs) -> bool:
+    if not prefs.settings.show_info_text:
+        return False
     return (
         prefs.settings.show_active_camera_name
         or prefs.settings.show_camera_type
@@ -477,10 +482,18 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
     panel_radius_val = panel_roundness * PANEL_RADIUS_SCALE * scale
     has_info = _has_info_content(prefs)
     footer_on_top = has_info and prefs.settings.footer_position == "TOP"
+    footer_multiline = footer_on_top and prefs.settings.footer_multiline
     bottom_margin = BOTTOM_MARGIN * scale + shelf_height + bottom_header_height
     if not has_info or footer_on_top:
         bottom_margin -= (INFO_TEXT_OFFSET_Y - 3) * scale
-    info_reserve = (INFO_TEXT_OFFSET_Y - 3) * scale if footer_on_top else 0.0
+    if footer_multiline:
+        info_line_count = len(_build_info_parts(prefs.settings, scene, scene.camera, cameras))
+        info_line_height = font_size + INFO_LINE_GAP * scale
+        info_reserve = INFO_TEXT_TOP_GAP * scale + max(0, info_line_count - 1) * info_line_height + font_size
+    elif footer_on_top:
+        info_reserve = (INFO_TEXT_OFFSET_Y - 3) * scale
+    else:
+        info_reserve = 0.0
 
     button_count = int(prefs.settings.show_list_button) + int(prefs.settings.show_add_button)
     show_camera_buttons = prefs.settings.show_camera_buttons
@@ -657,6 +670,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         font_size=font_size,
         info_offset_y=INFO_TEXT_OFFSET_Y * scale,
         footer_on_top=footer_on_top,
+        footer_multiline=footer_multiline,
         grid_offset_y=grid_offset_y,
         grid_width=grid_width,
         grid_alignment=prefs.settings.alignment,

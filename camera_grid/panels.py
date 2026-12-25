@@ -31,30 +31,28 @@ def draw_layout_section(layout, prefs, context):
     if body:
         body.active = viewport_grid.is_grid_active(context)
 
-        body.prop(prefs.settings, "show_by_default", text="Show by Default")
-
         col = body.column()
         col.label(text="Alignment")
         col.row().prop(prefs.settings, "alignment", expand=True)
 
+        body.prop(prefs.settings, "master_alpha", text="Opacity")
+
         col = body.column(heading="Objects", align=True)
         col.prop(prefs.settings, "show_filter_button", text="Camera Filter")
-        col.prop(prefs.settings, "show_camera_buttons", text="Camera Switcher")
         col.prop(prefs.settings, "show_list_button", text="Camera List")
         col.prop(prefs.settings, "show_add_button", text="Add Camera")
 
-        body.prop(prefs.settings, "master_alpha", text="Opacity")
-
-        if prefs.settings.show_camera_buttons:
-            draw_display_options_section(body, prefs)
-
+        draw_display_options_section(body, prefs)
         draw_footer_info_section(body, prefs)
 
 
 def draw_display_options_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_display_options", default_closed=False)
-    header.label(text="Switcher")
+    # header.label(text="Switcher")
+    header.prop(prefs.settings, "show_camera_buttons", text="Switcher")
     if body:
+        body.active = prefs.settings.show_camera_buttons
+
         col = body.column()
         col.label(text="Display Mode")
         col.prop(prefs.settings, "display_mode", text="Mode", expand=True)
@@ -101,8 +99,12 @@ def draw_display_options_section(layout, prefs):
 
 def draw_footer_info_section(layout, prefs):
     header, body = layout.panel("CAMGRID_PT_camera_grid_footer_info", default_closed=False)
-    header.label(text="Text")
+    # header.label(text="Text")
+    header.prop(prefs.settings, "show_info_text", text="Text")
+
     if body:
+        body.active = prefs.settings.show_info_text
+
         grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
         grid.prop(prefs.settings, "show_camera_type", text="Type")
@@ -116,6 +118,8 @@ def draw_footer_info_section(layout, prefs):
         col = body.column()
         col.label(text="Position")
         col.row().prop(prefs.settings, "footer_position", expand=True)
+        if prefs.settings.footer_position == "TOP":
+            col.prop(prefs.settings, "footer_multiline")
 
 
 def draw_interaction_section(layout, prefs):
@@ -135,6 +139,8 @@ def draw_interaction_section(layout, prefs):
         col = body.column(align=True)
         col.prop(prefs.settings, "use_camera_cycling", text="Cycle Switch")
         col.prop(prefs.settings, "use_right_click_select", text="Select with Right Click")
+
+        body.operator("camgrid.open_preferences", text="Open Preferences", icon="PREFERENCES")
 
 
 def draw_frame_camera_section(layout, prefs):
@@ -221,7 +227,6 @@ class CAMGRID_PT_grid_sidebar(Panel):
         if grid_active and prefs.settings.display_mode == "THUMBNAILS":
             row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
         layout.operator("camgrid.frame_camera", icon="MOD_LENGTH")
-        layout.operator("camgrid.open_preferences", text="Open Preferences", icon="PREFERENCES")
 
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs, context)

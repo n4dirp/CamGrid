@@ -1,6 +1,5 @@
 """Camera grid viewport drawing routines and draw handler."""
 
-import math
 import time
 
 import blf
@@ -27,6 +26,7 @@ from .grid_layout import (
     FONT_SIZE,
     HORIZONTAL_PADDING,
     ICON_SIZE,
+    INFO_LINE_GAP,
     INFO_TEXT_TOP_GAP,
     LABEL_ICON_GAP,
     LABEL_TEXT_PADDING,
@@ -50,7 +50,7 @@ from .grid_preview import (
     _queue_missing_thumbnails,
 )
 from .grid_state import GridState, _ensure_area_states
-from .helpers import _alpha_mul, _camera_anim_flags, _compute_outline_color, _edge_center, _rgba
+from .helpers import _alpha_mul, _build_info_parts, _camera_anim_flags, _compute_outline_color, _edge_center, _rgba
 from .icons import _draw_icon
 
 
@@ -730,7 +730,7 @@ def _draw_collection_cards(layout: GridLayout, colors: dict):
             text,
             content_x + icon_size + icon_gap,
             card_y + (bar_h - ref_h) / 2 + 1,
-            text_color,
+            _alpha_mul(text_color, layout.master_alpha),
             layout.scale,
             shadow_type=shadow_type,
             shadow_color=_alpha_mul(shadow_color, layout.master_alpha),
@@ -784,138 +784,56 @@ def _draw_scrollbar(layout: GridLayout, colors: dict):
         )
 
 
+def _footer_line_x(layout: GridLayout, panel_left: float, panel_right: float, line_width: float) -> float:
+    """Return the x offset of an info line under the current alignment mode."""
+    match layout.grid_alignment:
+        case "LEFT":
+            return panel_left
+        case "RIGHT":
+            return panel_right - line_width
+        case _:
+            # Center on the panel, shifting only when it would clip a bound: the
+            # right edge stops at the sidebar and the left at the viewport edge.
+            side_padding = (HORIZONTAL_PADDING * layout.scale) / 2.0
+            return _edge_center(
+                (panel_left + panel_right) / 2.0,
+                line_width,
+                layout.left_overlap + side_padding,
+                layout.region.width - layout.right_overlap,
+            )
+
+
 def _draw_footer_info(layout: GridLayout, colors: dict):
     font_id = FONT_ID
     blf.size(font_id, layout.font_size)
     prefs = bpy.context.preferences.addons.get(__package__).preferences
-    parts = []
-
-    if active_cam := layout.active_camera:
-        data = active_cam.data
-        cam_type = getattr(data, "type", "PERSP")
-
-        if prefs.settings.show_active_camera_name:
-            parts.append(active_cam.name)
-
-        if prefs.settings.show_camera_type:
-            type_labels = {"PERSP": "Perspective", "ORTHO": "Orthographic", "PANO": "Panoramic"}
-            parts.append(f"Type: {type_labels.get(cam_type, cam_type)}")
-
-        if cam_type == "PERSP":
-            if prefs.settings.show_camera_lens:
-                lens = getattr(data, "lens", 0)
-                lens_unit = getattr(data, "lens_unit", "MILLIMETERS")
-                if lens_unit == "FOV":
-                    angle = getattr(data, "angle", 0)
-                    if angle > 0:
-                        parts.append(f"Lens: {math.degrees(angle):.1f}°")
-                elif lens > 0:
-                    parts.append(f"Lens: {int(lens)} mm")
-
-        if prefs.settings.show_camera_sensor:
-            sensor_w = getattr(data, "sensor_width", 0)
-            sensor_h = getattr(data, "sensor_height", 0)
-            sensor_fit = getattr(data, "sensor_fit", "AUTO")
-
-            if sensor_fit == "AUTO":
-                render = bpy.context.scene.render
-                aspect = (
-                    (render.resolution_x * render.pixel_aspect_x) / (render.resolution_y * render.pixel_aspect_y)
-                    if render.resolution_y > 0
-                    else 1.0
-                )
-                if sensor_w > 0 and sensor_h > 0:
-                    if aspect >= 1.0:
-                        parts.append(f"Sensor: {sensor_w:g} mm")
-                    else:
-                        parts.append(f"Sensor: {sensor_h:g} mm")
-                elif sensor_w > 0:
-                    parts.append(f"Sensor: {sensor_w:g} mm")
-            elif sensor_fit == "HORIZONTAL":
-                if sensor_w > 0:
-                    parts.append(f"Sensor: {sensor_w:g} mm")
-            elif sensor_fit == "VERTICAL":
-                if sensor_h > 0:
-                    parts.append(f"Sensor: {sensor_h:g} mm")
-
-            if prefs.settings.show_camera_depth_of_field:
-                dof = getattr(data, "dof", None)
-                if dof and getattr(dof, "use_dof", False):
-                    fstop = getattr(dof, "aperture_fstop", 0)
-                    if fstop > 0:
-                        if focus_obj := getattr(dof, "focus_object", None):
-                            focus_str = focus_obj.name
-                        else:
-                            focus_str = f"{getattr(dof, 'focus_distance', 0):g} m"
-                        parts.append(f"DoF: f/{fstop:g}, {focus_str}")
-        elif cam_type == "ORTHO":
-            if prefs.settings.show_camera_lens:
-                ortho_scale = getattr(data, "ortho_scale", None)
-                if ortho_scale:
-                    parts.append(f"Scale: {ortho_scale:.2f}")
-        elif cam_type == "PANO":
-            if prefs.settings.show_camera_lens:
-                lens = getattr(data, "lens", 0)
-                lens_unit = getattr(data, "lens_unit", "MILLIMETERS")
-                if lens_unit == "FOV":
-                    angle = getattr(data, "angle", 0)
-                    if angle > 0:
-                        parts.append(f"Lens: {math.degrees(angle):.1f}°")
-                elif lens > 0:
-                    parts.append(f"Lens: {int(lens)} mm")
-
-        if prefs.settings.show_camera_clip:
-            clip_start = getattr(data, "clip_start", 0)
-            clip_end = getattr(data, "clip_end", 0)
-            if clip_start > 0 and clip_end > 0:
-                parts.append(f"Clip: {clip_start:g}-{clip_end:g}")
-
-        if prefs.settings.show_camera_collection:
-            try:
-                collections = [coll.name for coll in getattr(active_cam, "users_collection", [])]
-            except (AttributeError, ReferenceError):
-                collections = []
-            if collections:
-                parts.append(f"Collection: {', '.join(collections)}")
-
-    if prefs.settings.show_camera_count:
-        n = len(layout.cameras)
-        count_str = f"Cameras: {n}"
-        if layout.show_camera_buttons and layout.total_rows > layout.effective_max_rows:
-            count_str = f"Cameras: {n} ({layout.start_index + 1}/{layout.end_index})"
-        parts.append(count_str)
-
-        if sel_count := sum(1 for cam in layout.cameras if cam.select_get()):
-            parts.append(f"Selected: {sel_count}")
+    scroll_range = None
+    if layout.show_camera_buttons and layout.total_rows > layout.effective_max_rows:
+        scroll_range = (layout.start_index + 1, layout.end_index)
+    parts = _build_info_parts(prefs.settings, bpy.context.scene, layout.active_camera, layout.cameras, scroll_range)
 
     if not parts:
         return
 
-    info_text = " | ".join(parts)
-    iw, _ = blf.dimensions(font_id, info_text)
     panel_left, panel_right = _panel_horizontal_bounds(layout)
-
-    if layout.grid_alignment == "LEFT":
-        ix = panel_left
-    elif layout.grid_alignment == "RIGHT":
-        ix = panel_right - iw
-    else:
-        # Center on the panel, shifting only when it would clip a bound: the
-        # right edge stops at the sidebar and the left at the viewport edge.
-        side_padding = (HORIZONTAL_PADDING * layout.scale) / 2.0
-        ix = _edge_center(
-            (panel_left + panel_right) / 2.0,
-            iw,
-            layout.left_overlap + side_padding,
-            layout.region.width - layout.right_overlap,
-        )
 
     if layout.footer_on_top:
         iy = _panel_top_y(layout) + INFO_TEXT_TOP_GAP * layout.scale
     else:
         iy = layout.origin_y - layout.info_offset_y
 
-    _draw_text_with_outline(font_id, info_text, ix, iy, colors["info_text"], base_color=colors["info_text"])
+    if layout.footer_multiline:
+        line_height = layout.font_size + INFO_LINE_GAP * layout.scale
+        for i, part in enumerate(parts):
+            line_y = iy + (len(parts) - 1 - i) * line_height
+            line_width = blf.dimensions(font_id, part)[0]
+            line_x = _footer_line_x(layout, panel_left, panel_right, line_width)
+            _draw_text_with_outline(font_id, part, line_x, line_y, colors["info_text"], base_color=colors["info_text"])
+    else:
+        info_text = " | ".join(parts)
+        iw, _ = blf.dimensions(font_id, info_text)
+        ix = _footer_line_x(layout, panel_left, panel_right, iw)
+        _draw_text_with_outline(font_id, info_text, ix, iy, colors["info_text"], base_color=colors["info_text"])
 
 
 def _draw_grid():
