@@ -87,15 +87,12 @@ def draw_display_options_section(layout, prefs):
             grid.prop(prefs.settings, "show_status_icons", text="Status Icons")
 
             col = body.column()
-            col.label(text="Auto-Refresh")
-            row = col.row(align=True)
-            row.prop(prefs.settings, "use_preview_auto_refresh", text="")
-            sub = row.row(align=True)
-            sub.active = prefs.settings.use_preview_auto_refresh
-            sub.prop(prefs.settings, "auto_refresh_shading_mode", text="")
+            col.label(text="Thumbnails")
+            col.prop(prefs.settings, "generate_previews_in_rendered", text="Generate in Rendered Mode")
+            col.prop(prefs.settings, "use_preview_auto_refresh", text="Auto-Refresh")
 
             if not prefs.settings.use_hide_overlays_in_preview:
-                body.prop(prefs.settings, "preview_overlay_resolution", text="Resolution")
+                col.prop(prefs.settings, "preview_overlay_resolution", text="Resolution")
 
         elif prefs.settings.display_mode == "TILES":
             col = body.column(align=True)

@@ -271,14 +271,11 @@ class CAMGRID_PG_settings(PropertyGroup):
         precision=1,
         unit="TIME_ABSOLUTE",
     )
-    auto_refresh_shading_mode: EnumProperty(
-        name="",
-        description="Viewport shading types allowed to trigger preview auto-refresh",
-        items=[
-            ("ALWAYS", "Always", "Refresh previews regardless of viewport shading"),
-            ("SKIP_RENDERED", "Skip Rendered Mode", "Skip auto-refresh when all grid viewports use Rendered shading"),
-        ],
-        default="SKIP_RENDERED",
+    generate_previews_in_rendered: BoolProperty(
+        name="Generate Previews in Rendered Mode",
+        description="Generate previews even in Rendered shading, which costs a render engine resync",
+        default=True,
+        update=_update_redraw,
     )
     dots_max_rows: IntProperty(
         name="Dots Max Rows",
@@ -477,7 +474,7 @@ class CAMGRID_PG_settings(PropertyGroup):
             ("HEADER", "Header", "Show controls in the 3D viewport topbar"),
             ("UI", "Sidebar", "Show controls in the right sidebar"),
         ],
-        default="HEADER",
+        default="UI",
     )
 
 

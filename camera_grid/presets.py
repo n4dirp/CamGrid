@@ -55,7 +55,7 @@ class CAMGRID_OT_preset_add(AddPresetBase, Operator):
         "settings.preview_renders_per_tick",
         "settings.use_preview_auto_refresh",
         "settings.auto_refresh_delay",
-        "settings.auto_refresh_shading_mode",
+        "settings.generate_previews_in_rendered",
         # Filtering.
         "settings.use_filter_camera_collections",
         "settings.show_hidden_cameras",

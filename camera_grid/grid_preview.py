@@ -34,6 +34,7 @@ class ThumbnailManager:
     auto_refresh_deadline: float = 0.0
     auto_refresh_timer_active: bool = False
     prefer_non_rendered: bool = False
+    force_render: bool = False
 
     original_shading_type: str | None = None
     original_show_overlays: bool | None = None
@@ -58,6 +59,7 @@ class ThumbnailManager:
         cls.preview_rendered_count = 0
         cls.render_elapsed_ms = 0.0
         cls.prefer_non_rendered = False
+        cls.force_render = False
 
         cls._restore_render_area_shading()
 
@@ -197,17 +199,23 @@ def _find_thumbnail_render_area(context, prefer_non_rendered: bool = False):
     return first
 
 
+def _can_generate_previews(prefs) -> bool:
+    """Return whether preview generation is allowed under the current viewport shading."""
+    if prefs.settings.generate_previews_in_rendered:
+        return True
+    found = _find_thumbnail_render_area(bpy.context, prefer_non_rendered=True)
+    return found is not None and found[0].spaces.active.shading.type != "RENDERED"
+
+
 def _queue_stale_thumbnails():
     """Queue re-renders for thumbnails the draw pass has marked as stale."""
     if not ThumbnailManager.stale:
         return
-    prefs = bpy.context.preferences.addons.get(__package__).preferences
-    if prefs.settings.auto_refresh_shading_mode == "SKIP_RENDERED":
-        found = _find_thumbnail_render_area(bpy.context, prefer_non_rendered=True)
-        if not found or found[0].spaces.active.shading.type == "RENDERED":
-            logger.debug("PREVIEW: Skipping auto-refresh, all grid viewports use Rendered shading")
-            return
-        ThumbnailManager.prefer_non_rendered = True
+    found = _find_thumbnail_render_area(bpy.context, prefer_non_rendered=True)
+    if not found or found[0].spaces.active.shading.type == "RENDERED":
+        logger.debug("PREVIEW: Skipping auto-refresh, all grid viewports use Rendered shading")
+        return
+    ThumbnailManager.prefer_non_rendered = True
     for cam_name in list(ThumbnailManager.stale):
         if cam_name in ThumbnailManager.cache and cam_name not in ThumbnailManager.pending:
             ThumbnailManager.queue_render(cam_name)
@@ -241,11 +249,27 @@ def _process_thumbnail_queue():
         ThumbnailManager._restore_render_area_shading()
         ThumbnailManager.render_timer_active = False
         ThumbnailManager.prefer_non_rendered = False
+        ThumbnailManager.force_render = False
         return None
 
     context = bpy.context
-    found = _find_thumbnail_render_area(context, prefer_non_rendered=ThumbnailManager.prefer_non_rendered)
+    prefs = context.preferences.addons.get(__package__).preferences
+    prefer_non_rendered = ThumbnailManager.prefer_non_rendered or not prefs.settings.generate_previews_in_rendered
+    found = _find_thumbnail_render_area(context, prefer_non_rendered=prefer_non_rendered)
     if not found:
+        ThumbnailManager._restore_render_area_shading()
+        ThumbnailManager.render_timer_active = False
+        ThumbnailManager.prefer_non_rendered = False
+        ThumbnailManager.force_render = False
+        return None
+    if (
+        not prefs.settings.generate_previews_in_rendered
+        and not ThumbnailManager.force_render
+        and found[0].spaces.active.shading.type == "RENDERED"
+    ):
+        # Every grid viewport uses Rendered shading: drop the queue instead of round-tripping through Solid.
+        logger.debug("PREVIEW: Dropping queue, all grid viewports use Rendered shading")
+        ThumbnailManager.pending.clear()
         ThumbnailManager._restore_render_area_shading()
         ThumbnailManager.render_timer_active = False
         ThumbnailManager.prefer_non_rendered = False
@@ -283,7 +307,6 @@ def _process_thumbnail_queue():
         len(ordered_pending),
     )
 
-    prefs = context.preferences.addons.get(__package__).preferences
     batch_to_render = ordered_pending[: prefs.settings.preview_renders_per_tick]
 
     if ThumbnailManager.original_shading_type is None:
@@ -358,6 +381,7 @@ def _process_thumbnail_queue():
 
     ThumbnailManager.render_timer_active = False
     ThumbnailManager.prefer_non_rendered = False
+    ThumbnailManager.force_render = False
     ThumbnailManager.active_render_area = None
     return None
 
@@ -472,6 +496,8 @@ def _queue_missing_thumbnails(layout: GridLayout, prefs, active_scene):
             missing_visible = True
 
     if missing_visible:
+        if not _can_generate_previews(prefs):
+            return
         p_start_idx = max(0, layout.start_row - prefs.settings.preview_precache_rows) * layout.columns
         p_end_idx = min(
             len(layout.cameras),
@@ -501,9 +527,18 @@ def _queue_missing_thumbnails(layout: GridLayout, prefs, active_scene):
         ThumbnailManager.schedule_auto_refresh()
 
 
-def refresh_thumbnail_cache():
-    """Clear thumbnail cache and queue all cameras for re-render."""
+def refresh_thumbnail_cache(force: bool = False):
+    """Clear thumbnail cache and queue all cameras for re-render.
+
+    A forced refresh ignores the Skip Rendered policy and regenerates previews
+    even while the viewport uses Rendered shading.
+    """
+    prefs = bpy.context.preferences.addons.get(__package__).preferences
+    if not force and not _can_generate_previews(prefs):
+        return
     ThumbnailManager.invalidate()
+    if force:
+        ThumbnailManager.force_render = True
     for cam in bpy.data.objects:
         if cam.type == "CAMERA":
             ThumbnailManager.queue_render(cam.name)

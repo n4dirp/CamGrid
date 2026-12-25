@@ -197,7 +197,7 @@ class CAMGRID_MT_camera_list(Menu):
 class CAMGRID_MT_filter_menu(Menu):
     """List the collections the grid can filter its cameras by."""
 
-    bl_label = "Camera Filter"
+    bl_label = "Filter by Collection"
 
     def draw(self, context: Context) -> None:
         layout = self.layout

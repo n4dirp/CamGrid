@@ -847,7 +847,7 @@ class CAMGRID_OT_refresh_previews(Operator):
     bl_options = {"INTERNAL"}
 
     def execute(self, context):
-        refresh_thumbnail_cache()
+        refresh_thumbnail_cache(force=True)
         return {"FINISHED"}
 
 

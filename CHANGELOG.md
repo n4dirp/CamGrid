@@ -17,9 +17,13 @@
 - Added a double-click gesture to rename a camera in the grid
 - Added a Multi-line option that splits the info text into one line per item when the text is shown above the panel
 - Added a Show Info Text option that hides the info text without deselecting each item
+- Added a Generate in Rendered Mode option that can be disabled to skip preview thumbnail generation while the viewport uses Rendered shading, avoiding render engine resyncs; pressing F5 still forces previews to regenerate
 
 ### Changed
 - Center alignment now shifts the grid to fit the available viewport space instead of shrinking it when a toolbar or sidebar is open
+
+### Removed
+- Removed the Always / Skip Rendered Mode option next to Auto Refresh; changed-camera previews now skip auto-refresh whenever every 3D Viewport uses Rendered shading
 
 ### Fixed
 - Fixed the viewport staying in Solid shading with overlays hidden after the grid rendered camera previews
