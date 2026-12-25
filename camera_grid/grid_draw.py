@@ -856,6 +856,7 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
         iy = layout.origin_y - layout.info_offset_y
 
     if layout.footer_multiline:
+        parts = parts[: layout.info_line_limit]
         line_height = FONT_SIZE * STATS_LINE_HEIGHT_FACTOR * layout.scale
         rows = [part.split(": ", 1) for part in parts]
         value_gap = INFO_VALUE_GAP * layout.scale

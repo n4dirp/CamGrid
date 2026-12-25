@@ -112,6 +112,7 @@ class GridLayout:
     info_offset_y: float
     footer_on_top: bool
     footer_multiline: bool
+    info_line_limit: int
     grid_offset_y: float
     grid_width: float
     grid_alignment: str
@@ -525,10 +526,13 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         info_line_count = len(_build_info_parts(prefs.settings, scene, scene.camera, cameras))
         info_line_height = FONT_SIZE * STATS_LINE_HEIGHT_FACTOR * scale
         info_reserve = INFO_TEXT_TOP_GAP * scale + max(0, info_line_count - 1) * info_line_height + font_size
+        info_line_limit = info_line_count
     elif footer_on_top:
         info_reserve = (INFO_TEXT_OFFSET_Y - 3) * scale
+        info_line_limit = 0
     else:
         info_reserve = 0.0
+        info_line_limit = 0
 
     button_count = int(prefs.settings.show_list_button) + int(prefs.settings.show_add_button)
     show_camera_buttons = prefs.settings.show_camera_buttons
@@ -553,6 +557,16 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         content_width = 0.0
     tile_height = row_pitch - row_gap + single_card_offset if camera_buttons_visible else 0.0
     button_height = PLUS_BUTTON_SIZE * scale if button_count else 0.0
+    if footer_multiline:
+        # Yield info lines before the fit check can hide the whole overlay.
+        info_space = float(region.height) - GRID_TOP_SAFE_ZONE - bottom_margin - max(tile_height, button_height)
+        if info_reserve > info_space:
+            headroom = info_space - INFO_TEXT_TOP_GAP * scale - font_size
+            info_line_limit = max(0, min(info_line_count, int(headroom // info_line_height) + 1))
+            if info_line_limit:
+                info_reserve = INFO_TEXT_TOP_GAP * scale + max(0, info_line_limit - 1) * info_line_height + font_size
+            else:
+                info_reserve = 0.0
     min_region_height = bottom_margin + GRID_TOP_SAFE_ZONE + max(tile_height, button_height) + info_reserve
     min_region_width = left_overlap + right_overlap + HORIZONTAL_PADDING * scale + filter_extent + content_width
     if region.height < min_region_height or region.width < min_region_width:
@@ -711,6 +725,7 @@ def _compute_grid_layout(context: Context, area=None, region=None, scene=None) -
         info_offset_y=INFO_TEXT_OFFSET_Y * scale,
         footer_on_top=footer_on_top,
         footer_multiline=footer_multiline,
+        info_line_limit=info_line_limit,
         grid_offset_y=grid_offset_y,
         grid_width=grid_width,
         grid_alignment=prefs.settings.alignment,
