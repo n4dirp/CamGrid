@@ -209,7 +209,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     show_list_button: BoolProperty(
         name="Camera List Button",
         description="Show the camera list menu button in the grid overlay",
-        default=True,
+        default=False,
         update=_update_redraw,
     )
     preview_cache_size: IntProperty(

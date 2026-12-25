@@ -998,6 +998,20 @@ class CAMGRID_OT_restore_grid_keymap(Operator):
         return {"FINISHED"}
 
 
+class CAMGRID_OT_open_preferences(Operator):
+    """Show the add-on preferences page."""
+
+    bl_idname = "camgrid.open_preferences"
+    bl_label = "Open Preferences"
+    bl_description = "Open the add-on preferences panel"
+
+    def execute(self, context: Context) -> set[str]:
+        bpy.ops.screen.userpref_show()
+        context.preferences.active_section = "ADDONS"
+        context.window_manager.addon_search = "Camera Grid"
+        return {"FINISHED"}
+
+
 classes = (
     CAMGRID_OT_toggle_grid,
     CAMGRID_OT_interactive_grid,
@@ -1005,6 +1019,7 @@ classes = (
     CAMGRID_OT_rename_camera,
     CAMGRID_OT_frame_camera,
     CAMGRID_OT_restore_grid_keymap,
+    CAMGRID_OT_open_preferences,
     *menu_classes,
 )
 

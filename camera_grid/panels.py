@@ -178,7 +178,9 @@ class CAMGRID_PT_grid_popup(Panel):
         prefs = context.preferences.addons.get(__package__).preferences
         props = context.scene.camgrid_props
 
-        layout.label(text="Camera Grid")
+        row = layout.row(align=True)
+        row.label(text="Camera Grid")
+        row.operator("camgrid.open_preferences", text="", icon="PREFERENCES", emboss=False)
 
         # layout.separator()
         draw_filter_section(layout, prefs, props)
@@ -217,6 +219,7 @@ class CAMGRID_PT_grid_sidebar(Panel):
         if grid_active and prefs.settings.display_mode == "THUMBNAILS":
             row.operator("camgrid.refresh_previews", text="", icon="FILE_REFRESH")
         layout.operator("camgrid.frame_camera", icon="MOD_LENGTH")
+        layout.operator("camgrid.open_preferences", text="Open Preferences", icon="PREFERENCES")
 
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs, context)
