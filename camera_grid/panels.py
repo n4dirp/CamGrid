@@ -137,7 +137,7 @@ def draw_interaction_section(layout, prefs):
 
         body.separator(factor=0.5)
         col = body.column(align=True)
-        col.prop(prefs.settings, "use_camera_cycling", text="Cycle Switch")
+        col.prop(prefs.settings, "use_camera_cycling", text="Cycle Switch Cameras")
         col.prop(prefs.settings, "use_right_click_select", text="Select with Right Click")
 
         body.operator("camgrid.open_preferences", text="Open Preferences", icon="PREFERENCES")
@@ -186,14 +186,10 @@ class CAMGRID_PT_grid_popup(Panel):
         prefs = context.preferences.addons.get(__package__).preferences
         props = context.scene.camgrid_props
 
-        row = layout.row(align=True)
-        row.label(text="Camera Grid")
-        row.operator("camgrid.open_preferences", text="", icon="PREFERENCES", emboss=False)
+        layout.label(text="Camera Grid")
 
-        # layout.separator()
         draw_filter_section(layout, prefs, props)
         draw_layout_section(layout, prefs, context)
-        # draw_footer_info_section(layout, prefs)
         draw_interaction_section(layout, prefs)
         draw_frame_camera_section(layout, prefs)
 
