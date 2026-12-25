@@ -797,6 +797,10 @@ def _draw_footer_info(layout: GridLayout, colors: dict):
         if prefs.settings.show_active_camera_name:
             parts.append(active_cam.name)
 
+        if prefs.settings.show_camera_type:
+            type_labels = {"PERSP": "Perspective", "ORTHO": "Orthographic", "PANO": "Panoramic"}
+            parts.append(f"Type: {type_labels.get(cam_type, cam_type)}")
+
         if cam_type == "PERSP":
             if prefs.settings.show_camera_lens:
                 lens = getattr(data, "lens", 0)

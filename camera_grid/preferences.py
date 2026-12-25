@@ -297,6 +297,11 @@ class CAMGRID_PG_settings(PropertyGroup):
         default=True,
         update=_update_redraw,
     )
+    show_camera_type: BoolProperty(
+        name="Show Camera Type",
+        description="Show the camera type (perspective, orthographic, or panoramic) in the info text",
+        default=True,
+    )
     show_camera_lens: BoolProperty(
         name="Show Camera Lens",
         description="Show the camera lens or field of view in the info text",

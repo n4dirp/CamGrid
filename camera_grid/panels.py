@@ -105,6 +105,7 @@ def draw_footer_info_section(layout, prefs):
     if body:
         grid = body.grid_flow(columns=2, row_major=False, align=True)
         grid.prop(prefs.settings, "show_active_camera_name", text="Name")
+        grid.prop(prefs.settings, "show_camera_type", text="Type")
         grid.prop(prefs.settings, "show_camera_lens", text="Lens")
         grid.prop(prefs.settings, "show_camera_sensor", text="Sensor")
         grid.prop(prefs.settings, "show_camera_depth_of_field", text="DoF")
