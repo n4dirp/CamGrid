@@ -274,7 +274,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     generate_previews_in_rendered: BoolProperty(
         name="Generate Previews in Rendered Mode",
         description="Generate previews even in Rendered shading, which costs a render engine resync",
-        default=True,
+        default=False,
         update=_update_redraw,
     )
     dots_max_rows: IntProperty(
