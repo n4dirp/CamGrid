@@ -89,23 +89,91 @@ def _menu_cameras(context: Context) -> list[bpy.types.Object]:
     return cameras
 
 
+def _scene_collections(scene: bpy.types.Scene) -> list[bpy.types.Collection]:
+    """Return the collections linked in the scene's master collection tree.
+
+    The master collection itself is excluded; the menu's "All Cameras" entry
+    already provides scene-wide filtering.
+    """
+    collections: list[bpy.types.Collection] = []
+    seen: set[int] = set()
+
+    def walk(collection: bpy.types.Collection) -> None:
+        for child in collection.children:
+            pointer = child.as_pointer()
+            if pointer in seen:
+                continue
+            seen.add(pointer)
+            collections.append(child)
+            walk(child)
+
+    walk(scene.collection)
+    return collections
+
+
+def _layer_collections(layer_collection) -> list[bpy.types.Collection]:
+    """Return the collections in a layer collection tree, skipping excluded subtrees.
+
+    A collection excluded in this view layer belongs to the scene but its
+    cameras stay out of the view layer, so it must not qualify here. The same
+    collection can appear more than once in the tree; it is listed once, and
+    an excluded occurrence does not hide a visible one.
+    """
+    collections: list[bpy.types.Collection] = []
+    seen: set[int] = set()
+
+    def walk(node) -> None:
+        for child in node.children:
+            if child.exclude:
+                continue
+            collection = child.collection
+            if collection is not None:
+                pointer = collection.as_pointer()
+                if pointer in seen:
+                    continue
+                seen.add(pointer)
+                collections.append(collection)
+            walk(child)
+
+    walk(layer_collection)
+    return collections
+
+
 def _menu_collections(context: Context) -> list[bpy.types.Collection]:
     """Return the collections the filter menu lists, in name order.
 
-    Mirrors the source collection picker's poll: with the camera collection
-    filter on, only collections holding at least one camera qualify.
+    Only collections in the active scene qualify, so collections that belong
+    only to other scenes are not listed. With hidden cameras off, the view
+    layer scopes the list further: collections excluded in the view layer are
+    skipped even when the scene links them, matching the cameras the grid
+    shows. With the camera collection filter on, only collections holding at
+    least one qualifying camera are listed.
     """
+    scene = getattr(context, "scene", None)
+    if scene is None:
+        return []
     try:
         prefs = context.preferences.addons.get(__package__).preferences
     except (KeyError, AttributeError, ReferenceError):
         prefs = None
-    only_with_cameras = prefs is not None and prefs.settings.use_filter_camera_collections
-    collections = [
-        coll
-        for coll in bpy.data.collections
-        if not only_with_cameras or any(o.type == "CAMERA" for o in coll.all_objects)
-    ]
-    return sorted(collections, key=lambda coll: coll.name)
+    settings = prefs.settings if prefs is not None else None
+    only_with_cameras = settings is not None and settings.use_filter_camera_collections
+    show_hidden = settings is not None and settings.show_hidden_cameras
+    view_layer = getattr(context, "view_layer", None)
+    layer_collection = getattr(view_layer, "layer_collection", None)
+    if layer_collection is not None and not show_hidden:
+        collections = _layer_collections(layer_collection)
+    else:
+        collections = _scene_collections(scene)
+    if not only_with_cameras:
+        return sorted(collections, key=lambda coll: coll.name)
+
+    def has_camera(coll: bpy.types.Collection) -> bool:
+        if view_layer is not None and not show_hidden:
+            return any(obj.type == "CAMERA" and obj.name in view_layer.objects for obj in coll.all_objects)
+        return any(obj.type == "CAMERA" for obj in coll.all_objects)
+
+    return sorted((coll for coll in collections if has_camera(coll)), key=lambda coll: coll.name)
 
 
 def _open_camera_list_menu(context: Context, area=None, region=None) -> None:
@@ -211,7 +279,10 @@ class CAMGRID_MT_filter_menu(Menu):
             icon="RADIOBUT_ON" if current is None else "RADIOBUT_OFF",
         )
         item.collection_name = ""
-        for coll in _menu_collections(context):
+        collections = _menu_collections(context)
+        if collections:
+            layout.separator()
+        for coll in collections:
             item = layout.operator(
                 "camgrid.set_source_collection",
                 text=coll.name,

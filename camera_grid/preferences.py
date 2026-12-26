@@ -164,7 +164,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     preview_size: IntProperty(
         name="Preview Size",
         description="Tile width in pixels for camera preview thumbnails",
-        default=128,
+        default=96,
         min=64,
         soft_max=512,
         max=1024,
@@ -318,7 +318,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     show_camera_type: BoolProperty(
         name="Show Camera Type",
         description="Show the camera type (perspective, orthographic, or panoramic) in the info text",
-        default=True,
+        default=False,
     )
     show_camera_lens: BoolProperty(
         name="Show Camera Lens",
@@ -343,7 +343,7 @@ class CAMGRID_PG_settings(PropertyGroup):
     show_active_camera_name: BoolProperty(
         name="Show Active Camera Name",
         description="Show the active camera name in the info text",
-        default=True,
+        default=False,
     )
     show_camera_collection: BoolProperty(
         name="Show Camera Collection",
