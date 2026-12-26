@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.9.0] - 2026-12-25
 
 ### Added
 - Added a presets menu to the camera grid panel for saving, applying, and removing camera grid setting presets
